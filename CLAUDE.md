@@ -25,19 +25,25 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
 - Node 22 + Express em `src/`, em camadas: `domain/` (regras puras) → `application/` (casos de uso, dependências injetadas) → `infrastructure/` (adaptadores) e `interface/` (HTTP, SSE, relógios). `server.js` só compõe.
 - Front-end em HTML/CSS/JS puro, sem build, em `public/js/`: `components/` (funções puras que devolvem HTML), `hooks/` (ações), `state/`, `views/`, `services/`, `player/`.
 - Código simples: funções pequenas, sem `if` aninhado, retorno cedo.
-- Configuração editável em `config/fontes.json` e `config/tags.json`. Esses arquivos são relidos a cada coleta, sem precisar reiniciar.
+- Configuração editável em `config/fontes.json`, `config/tags.json` e `config/filtros.json`. Esses arquivos são relidos a cada coleta, sem precisar reiniciar.
 - Dados em JSON no volume Docker `feira-data`.
 - `npm test` roda os testes unitários e os de regressão (API contra serviços falsos e interface no Chrome headless). Rodar antes de cada commit.
 - Detalhes no README.md.
 
 ## Estado em 16/10/2026
-- v0.1 completa, mas **nunca rodou com feeds reais**. O ambiente onde foi escrita não acessava sites de notícias nem tinha Docker.
-- Primeiros passos aqui:
-  1. Subir com `docker compose up -d --build`.
-  2. Abrir http://localhost:8787.
-  3. Conferir o painel "Fontes" e corrigir os feeds que falharem.
+- Rodando no Docker com feeds reais: 41 fontes ok, PWA instalado e fixado na dock do Ubuntu. Repositório público em https://github.com/Vinicius-Caua/feira-de-noticias-dashboard (commits com `vinipg1@hotmail.com`, configurado só neste repo).
+- Containers: `app` (painel), `translate` (LibreTranslate) e `voz` (Piper, leitor em voz alta).
+- Feito desde a v0.1:
+  - correção de permissões da imagem
+  - filtro de entretenimento e publicidade (`config/filtros.json`)
+  - botão Tradutor por seção e tradução progressiva da matéria
+  - leitor em voz alta com voz local
+  - busca que marca o termo
+  - fim das duplicatas (redirecionador da Folha, mesmo veículo em duas categorias)
+  - refatoração em camadas, com testes de regressão
+- Observado: o NYT bloqueia a leitura da matéria (HTTP 403) e o feed `nyt-business` falha às vezes.
 - **Próximas ideias:**
-  - camada opcional de IA (resumos, radar de notícias quentes agrupando a mesma história de várias fontes)
+  - camada opcional de IA (resumos, radar de notícias quentes agrupando a mesma história de várias fontes, filtro de relevância para o que escapar das regras)
   - cotações no topo
   - marcar como lida
   - notificações
