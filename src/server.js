@@ -144,7 +144,8 @@ app.post('/api/article/:id/translate', async (req, res) => {
   const item = findItem(req.params.id);
   if (!item) return res.status(404).json({ error: 'Notícia não encontrada' });
   try {
-    res.json(await translateArticle(item));
+    const upto = Number(req.query.ate) || Infinity;
+    res.json(await translateArticle(item, { upto }));
   } catch (err) {
     res.status(502).json({ error: `Tradução indisponível (${err.message})` });
   }

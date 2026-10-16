@@ -39,8 +39,8 @@ const state = {
   limits: {},
   expanded: new Set(),
   articles: new Map(),
-  articleLang: new Map(), // id -> 'pt' | 'orig'
-  showOriginal: new Set(),
+  articleLang: new Map(), // id -> 'pt' | 'orig' (escolha manual no leitor)
+  langMode: {}, // seção -> 'pt' | 'orig'
   newIds: new Set(),
   connected: false,
 };
@@ -99,8 +99,18 @@ const ICON = {
 /* --------------------------- dados e filtros ----------------------------- */
 
 const isForeign = (it) => it.idioma && it.idioma !== 'pt';
-const displayTitle = (it) => (isForeign(it) && it.titlePt) || it.title;
-const displaySummary = (it) => (isForeign(it) && it.summaryPt) || it.summary;
+const langTag = (it) => (it.idioma || 'en').toUpperCase();
+
+/** Idioma de uma seção: traduzido por padrão, até o botão Tradutor mandar mostrar o original. */
+function sectionLang(key) {
+  if (!(key in state.langMode)) state.langMode[key] = store.get(`idioma:${key}`, 'pt');
+  return state.langMode[key];
+}
+const keyOfItem = (it) => (state.tab === 'favoritos' ? 'favoritos' : `${it.regiao}-${it.area}`);
+const readerLang = (it, key) => (isForeign(it) ? state.articleLang.get(it.id) || sectionLang(key) : 'orig');
+
+const displayTitle = (it, lang = 'pt') => (lang === 'pt' && isForeign(it) && it.titlePt) || it.title;
+const displaySummary = (it, lang = 'pt') => (lang === 'pt' && isForeign(it) && it.summaryPt) || it.summary;
 
 function passFilters(it) {
   const f = state.filters;
@@ -176,7 +186,7 @@ function tagHtml(it) {
     .join('');
 }
 
-function readerHtml(it, uid) {
+function readerHtml(it, uid, key) {
   const art = state.articles.get(it.id);
   const head = (extra = '') =>
     `<div class="reader-head">${extra}<span class="uid">${uid}-LEITOR</span></div>`;
@@ -185,8 +195,10 @@ function readerHtml(it, uid) {
   if (art.error)
     return `<div class="reader">${head()}<div class="notice">${esc(art.error)}. <a href="${esc(it.link)}" target="_blank" rel="noopener">Abrir no site</a></div></div>`;
 
-  const lang = state.articleLang.get(it.id) || 'orig';
-  const blocks = lang === 'pt' && art.blocksPt ? art.blocksPt : art.blocks;
+  const lang = readerLang(it, key);
+  const partial = art.blocksPtPartial || [];
+  const blocks =
+    lang !== 'pt' ? art.blocks : art.blocksPt || [...partial, ...art.blocks.slice(partial.length)];
   const body = blocks
     .map((b) =>
       b.type === 'h'
@@ -200,46 +212,45 @@ function readerHtml(it, uid) {
     .join('');
   const meta = [art.byline, art.siteName, `${art.words} palavras`].filter(Boolean).map(esc).join(' · ');
   const translateBtn = isForeign(it)
-    ? `<button class="btn small" data-act="translate-article" ${art.translating ? 'disabled' : ''}>${ICON.lang}${
-        art.translating ? 'Traduzindo…' : lang === 'pt' ? 'Ver no original' : 'Traduzir matéria'
-      }</button>`
+    ? `<button class="btn small" data-act="translate-article">${ICON.lang}${lang === 'pt' ? 'Ver no original' : 'Ver tradução'}</button>`
     : '';
-  const notice = art.partial
+  let notice = art.partial
     ? `<div class="notice">O site liberou só parte do texto (provável paywall ou bloqueio de leitura). A matéria completa está no <a href="${esc(it.link)}" target="_blank" rel="noopener">site original</a>.</div>`
     : '';
+  if (lang === 'pt' && !art.blocksPt) {
+    notice += art.translateError
+      ? `<div class="notice">Não deu para traduzir agora (${esc(art.translateError)}). Mostrando o original.</div>`
+      : `<div class="notice">Traduzindo a matéria… ${partial.length} de ${art.blocks.length} trechos prontos; o resto aparece no original até chegar.</div>`;
+  }
   return `<div class="reader">${head(`<span>${meta}</span>${translateBtn}`)}${notice}<div class="reader-body">${body || '<p><em>Sem texto extraído.</em></p>'}</div></div>`;
 }
 
-function cardHtml(it, uid) {
+function cardHtml(it, uid, key) {
   const expanded = state.expanded.has(it.id);
   const fav = state.favIds.has(it.id);
   const foreign = isForeign(it);
-  const translated = foreign && it.titlePt;
-  const summary = displaySummary(it);
-  const original =
-    foreign && state.showOriginal.has(it.id)
-      ? `<div class="original"><strong>${esc(it.title)}</strong>${esc(it.summary || '')}</div>`
-      : '';
+  const lang = sectionLang(key);
+  const translated = foreign && lang === 'pt' && it.titlePt;
+  const summary = displaySummary(it, lang);
+  const langTitle = translated ? 'Traduzido automaticamente' : lang === 'pt' ? 'Tradução pendente' : 'Texto original';
   return `
   <article class="card ${state.newIds.has(it.id) ? 'is-new' : ''}" id="card-${it.id}" data-id="${it.id}">
     <div class="card-top">${tagHtml(it)}<span class="uid">${uid}</span></div>
     <div class="card-main">
-      <h3 class="card-title"><button data-act="toggle" aria-expanded="${expanded}">${esc(displayTitle(it))}</button></h3>
+      <h3 class="card-title"><button data-act="toggle" aria-expanded="${expanded}">${esc(displayTitle(it, lang))}</button></h3>
       ${summary ? `<p class="card-summary">${esc(summary)}</p>` : ''}
-      ${original}
       <div class="card-meta">
         <span class="src">${esc(it.source)}</span><span>·</span><time datetime="${it.publishedAt}" title="${new Date(it.publishedAt).toLocaleString('pt-BR')}">${timeAgo(it.publishedAt)}</time>
-        ${foreign ? `<span class="lang" title="${translated ? 'Traduzido automaticamente' : 'Tradução pendente'}">${translated ? 'EN→PT' : 'EN'}</span>` : ''}
+        ${foreign ? `<span class="lang" title="${langTitle}">${translated ? `${langTag(it)}→PT` : langTag(it)}</span>` : ''}
       </div>
     </div>
     ${it.image ? `<img class="thumb" src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div class="card-actions">
       <button class="btn small" data-act="toggle">${expanded ? ICON.up + 'Recolher' : ICON.read + 'Ler matéria'}</button>
       <button class="btn small fav" data-act="fav" aria-pressed="${fav}">${ICON.star}${fav ? 'Favoritado' : 'Favoritar'}</button>
-      ${foreign ? `<button class="btn small" data-act="original" aria-pressed="${state.showOriginal.has(it.id)}">${ICON.lang}Original</button>` : ''}
       <a class="btn small ghost" href="${esc(it.link)}" target="_blank" rel="noopener">${ICON.ext}Abrir no site</a>
     </div>
-    ${expanded ? readerHtml(it, uid) : ''}
+    ${expanded ? readerHtml(it, uid, key) : ''}
   </article>`;
 }
 
@@ -247,6 +258,12 @@ function sectionHtml({ key, area, title, list, uidPrefix, emptyMsg }) {
   const limit = state.limits[key] || PAGE;
   const shown = list.slice(0, limit);
   const rest = list.length - shown.length;
+  const lang = sectionLang(key);
+  const langBtn = list.some(isForeign)
+    ? `<button class="btn small" data-act="lang" data-key="${key}" aria-pressed="${lang === 'pt'}" title="${
+        lang === 'pt' ? 'Mostrando traduzido. Clique para ver no idioma original.' : 'Mostrando o original. Clique para traduzir.'
+      }">${ICON.lang}Tradutor</button>`
+    : '';
   return `
   <section class="section" data-area="${area}" id="sec-${key}">
     <header class="section-head">
@@ -254,8 +271,9 @@ function sectionHtml({ key, area, title, list, uidPrefix, emptyMsg }) {
       <h2>${esc(title)}</h2>
       <span class="count">${list.length} ${list.length === 1 ? 'notícia' : 'notícias'}</span>
       <span class="uid">${uidPrefix}</span>
+      ${langBtn}
     </header>
-    ${shown.length ? shown.map((it, i) => cardHtml(it, `${uidPrefix}-${pad(i + 1)}`)).join('') : `<div class="empty">${emptyMsg}</div>`}
+    ${shown.length ? shown.map((it, i) => cardHtml(it, `${uidPrefix}-${pad(i + 1)}`, key)).join('') : `<div class="empty">${emptyMsg}</div>`}
     ${rest > 0 ? `<div class="section-foot"><button class="btn small" data-act="more" data-key="${key}">Mostrar mais ${Math.min(rest, PAGE)} de ${rest}</button></div>` : ''}
   </section>`;
 }
@@ -297,7 +315,7 @@ function renderLive() {
       const fresh = editionAt && Date.parse(it.firstSeenAt) > editionAt;
       return `<li class="live-item ${state.newIds.has(it.id) ? 'is-new' : ''}" data-id="${it.id}" tabindex="0">
         <time datetime="${it.publishedAt}">${hhmm(it.publishedAt)}</time>
-        <span class="t">${esc(displayTitle(it))}</span>
+        <span class="t">${esc(displayTitle(it, sectionLang(`${it.regiao}-${it.area}`)))}</span>
         <span class="s">${fresh ? '<span class="badge-new">NOVO</span>' : ''}${esc(it.source)} · ${it.regiao === 'global' ? 'Global' : 'Nacional'}<span class="uid">LIVE-${pad(i + 1)}</span></span>
       </li>`;
     })
@@ -316,7 +334,7 @@ function renderSources() {
   $('#src-list').innerHTML = sorted
     .map(
       (s) => `<li class="${s.status && !s.status.ok ? 'err' : ''}"><i></i><span>${esc(s.nome)} <em>${esc(s.id)}</em></span><em>${
-        s.status ? (s.status.ok ? `${s.status.count} itens` : esc(s.status.error || 'erro')) : 'aguardando'
+        s.status ? (s.status.ok ? `${s.status.count} itens${s.status.blocked ? ` · ${s.status.blocked} filtradas` : ''}` : esc(s.status.error || 'erro')) : 'aguardando'
       }</em></li>`,
     )
     .join('');
@@ -375,9 +393,10 @@ async function refresh() {
   }
 }
 
-async function toggleExpand(id) {
+async function toggleExpand(id, key) {
   const it = findItem(id);
   if (!it) return;
+  key ||= keyOfItem(it);
   if (state.expanded.has(id)) {
     state.expanded.delete(id);
     rerenderCard(id);
@@ -394,29 +413,69 @@ async function toggleExpand(id) {
     }
   }
   rerenderCard(id);
+  if (state.expanded.has(id) && readerLang(it, key) === 'pt') ensureArticleTranslation(id);
 }
 
-async function toggleArticleLang(id) {
+/** Algum leitor aberto desta matéria está pedindo a versão traduzida? */
+function wantsTranslation(id) {
+  const it = findItem(id);
+  if (!it || !state.expanded.has(id)) return false;
+  return [...document.querySelectorAll(`.card[data-id="${id}"]`)].some(
+    (el) => readerLang(it, el.closest('.section')?.id.replace(/^sec-/, '')) === 'pt',
+  );
+}
+
+/**
+ * Traduz a matéria aberta em etapas (primeiro um trecho curto, depois o resto em lotes),
+ * mostrando cada parte assim que chega. Para se o leitor for fechado ou voltar ao original.
+ */
+async function ensureArticleTranslation(id) {
   const art = state.articles.get(id);
-  if (!art || art.loading) return;
-  const current = state.articleLang.get(id) || 'orig';
-  if (current === 'pt') {
-    state.articleLang.set(id, 'orig');
-    return rerenderCard(id);
-  }
-  if (!art.blocksPt) {
-    art.translating = true;
+  if (!art || art.loading || art.error || art.blocksPt || art.translating) return;
+  art.translating = true;
+  art.translateError = null;
+  rerenderCard(id);
+  let current = art;
+  try {
+    while (!current.blocksPt) {
+      const done = current.blocksPtPartial?.length || 0;
+      const next = await api(`/api/article/${id}/translate?ate=${done + (done ? 20 : 6)}`, { method: 'POST' });
+      const stillWanted = wantsTranslation(id);
+      next.translating = !next.blocksPt && stillWanted;
+      state.articles.set(id, next);
+      current = next;
+      rerenderCard(id);
+      if (!stillWanted) break;
+    }
+  } catch (e) {
+    current.translating = false;
+    current.translateError = e.message;
     rerenderCard(id);
-    try {
-      state.articles.set(id, await api(`/api/article/${id}/translate`, { method: 'POST' }));
-    } catch (e) {
-      art.translating = false;
-      toast(e.message);
-      return rerenderCard(id);
+  }
+}
+
+function toggleArticleLang(id, key) {
+  const it = findItem(id);
+  const art = state.articles.get(id);
+  if (!it || !art || art.loading) return;
+  const next = readerLang(it, key) === 'pt' ? 'orig' : 'pt';
+  state.articleLang.set(id, next);
+  rerenderCard(id);
+  if (next === 'pt') ensureArticleTranslation(id);
+}
+
+function toggleSectionLang(key) {
+  const next = sectionLang(key) === 'pt' ? 'orig' : 'pt';
+  state.langMode[key] = next;
+  store.set(`idioma:${key}`, next);
+  state.articleLang.clear(); // matérias abertas voltam a seguir a seção
+  renderSections();
+  renderLive();
+  if (next === 'pt') {
+    for (const el of document.querySelectorAll(`#sec-${key} .card`)) {
+      if (state.expanded.has(el.dataset.id)) ensureArticleTranslation(el.dataset.id);
     }
   }
-  state.articleLang.set(id, 'pt');
-  rerenderCard(id);
 }
 
 async function toggleFav(id) {
@@ -439,10 +498,11 @@ async function toggleFav(id) {
 function rerenderCard(id) {
   for (const el of document.querySelectorAll(`.card[data-id="${id}"]`)) {
     const uid = el.querySelector('.card-top .uid')?.textContent || '';
+    const key = el.closest('.section')?.id.replace(/^sec-/, '') || '';
     const it = findItem(id);
     if (!it) continue;
     const tpl = document.createElement('template');
-    tpl.innerHTML = cardHtml(it, uid).trim();
+    tpl.innerHTML = cardHtml(it, uid, key).trim();
     el.replaceWith(tpl.content.firstChild);
   }
 }
@@ -551,16 +611,16 @@ function bind() {
     if (!btn) return;
     const card = btn.closest('.card');
     const id = card?.dataset.id;
+    const key = btn.closest('.section')?.id.replace(/^sec-/, '');
     switch (btn.dataset.act) {
       case 'toggle':
-        return toggleExpand(id);
+        return toggleExpand(id, key);
       case 'fav':
         return toggleFav(id);
-      case 'original':
-        state.showOriginal.has(id) ? state.showOriginal.delete(id) : state.showOriginal.add(id);
-        return rerenderCard(id);
+      case 'lang':
+        return toggleSectionLang(btn.dataset.key);
       case 'translate-article':
-        return toggleArticleLang(id);
+        return toggleArticleLang(id, key);
       case 'more':
         state.limits[btn.dataset.key] = (state.limits[btn.dataset.key] || PAGE) + PAGE;
         return renderSections();

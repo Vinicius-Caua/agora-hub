@@ -57,16 +57,38 @@ export async function getArticle(item, { force = false } = {}) {
   return article;
 }
 
-export async function translateArticle(item) {
+const queues = new Map(); // id -> última tradução pedida (uma por vez para cada matéria)
+
+/**
+ * Traduz a matéria em partes: `upto` diz até qual bloco traduzir agora, assim o leitor mostra
+ * os primeiros parágrafos em poucos segundos. O que já foi traduzido fica salvo em blocksPtPartial;
+ * quando chega ao fim, vira blocksPt.
+ */
+export function translateArticle(item, { upto = Infinity } = {}) {
+  const prev = queues.get(item.id) || Promise.resolve();
+  const job = prev.catch(() => {}).then(() => translateUpTo(item, upto));
+  queues.set(item.id, job);
+  job.finally(() => queues.get(item.id) === job && queues.delete(item.id)).catch(() => {});
+  return job;
+}
+
+async function translateUpTo(item, upto) {
   const article = await getArticle(item);
   if (article.blocksPt) return article;
-  const texts = article.blocks.map((b) => b.text);
-  const out = [];
-  for (let i = 0; i < texts.length; i += 15) {
-    out.push(...(await translateBatch(texts.slice(i, i + 15), item.idioma || 'en')));
+  const done = article.blocksPtPartial || [];
+  const end = Math.min(upto, article.blocks.length);
+  for (let i = done.length; i < end; i += 10) {
+    const slice = article.blocks.slice(i, Math.min(i + 10, end));
+    const out = await translateBatch(slice.map((b) => b.text), item.idioma || 'en');
+    done.push(...slice.map((b, k) => ({ ...b, text: out[k] })));
   }
-  article.blocksPt = article.blocks.map((b, k) => ({ ...b, text: out[k] }));
-  article.titlePt = item.titlePt || null;
+  if (done.length >= article.blocks.length) {
+    article.blocksPt = done;
+    article.titlePt = item.titlePt || null;
+    delete article.blocksPtPartial;
+  } else {
+    article.blocksPtPartial = done;
+  }
   writeArticle(item.id, article);
   return article;
 }

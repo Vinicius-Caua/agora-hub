@@ -1,5 +1,5 @@
 /* Service worker: deixa o painel instalável e abre mesmo sem rede (mostra a última edição). */
-const VERSION = 'feira-v1';
+const VERSION = 'feira-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
