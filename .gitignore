@@ -1,0 +1,6 @@
+node_modules/
+# dados locais: notícias, matérias salvas e favoritos (não vão para o GitHub)
+data/
+.env
+*.log
+.DS_Store
