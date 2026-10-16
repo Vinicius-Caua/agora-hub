@@ -1,0 +1,264 @@
+/**
+ * Ambiente de teste de ponta a ponta: um servidor "mundo externo" falso (feeds, matérias,
+ * LibreTranslate e Piper) e o painel rodando de verdade (`node src/server.js`) apontado para ele.
+ * Os testes de regressão só falam com o painel por HTTP/navegador, então valem para qualquer
+ * organização interna do código.
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const hoursAgo = (h) => new Date(Date.now() - h * 3600000);
+const PARAGRAFO_PT =
+  'O texto completo da matéria segue com detalhes sobre a votação, os bastidores das negociações no Congresso e o que muda para empresas e consumidores nos próximos meses.';
+const PARAGRAPH_EN =
+  'Officials said the new systems are being deployed along the front line, where engineers adapt commercial hardware with software that can identify targets without a human operator.';
+
+/** Matérias servidas em /artigo/<slug>: título + parágrafos (longas o bastante para não serem "parciais"). */
+const ARTIGOS = {
+  regulacao: { title: 'Congresso discute regulação da IA', paragraphs: Array(8).fill(PARAGRAFO_PT) },
+  eleicao: { title: 'Câmara aprova pacote', paragraphs: Array(8).fill(PARAGRAFO_PT) },
+  folha: { title: 'Mercado reage a juros', paragraphs: Array(8).fill(PARAGRAFO_PT) },
+  drones: { title: 'Drones and AI', paragraphs: Array(14).fill(PARAGRAPH_EN) },
+  chips: { title: 'Chipmakers rally', paragraphs: Array(8).fill(PARAGRAPH_EN) },
+  curta: { title: 'Paywall', paragraphs: ['Assine para continuar lendo.'] },
+};
+
+function rss(items, { latin1 = false } = {}) {
+  const enc = latin1 ? 'ISO-8859-1' : 'UTF-8';
+  const body = items
+    .map(
+      (i) => `<item><title>${i.title}</title><link>${i.link}</link><description>${i.summary}</description>` +
+        `<pubDate>${i.date.toUTCString()}</pubDate>${i.image ? `<enclosure url="${i.image}" type="image/jpeg"/>` : ''}</item>`,
+    )
+    .join('');
+  const xml = `<?xml version="1.0" encoding="${enc}"?><rss version="2.0"><channel><title>t</title>${body}</channel></rss>`;
+  return { type: `application/rss+xml; charset=${enc}`, body: latin1 ? Buffer.from(xml, 'latin1') : xml };
+}
+
+function atom(items) {
+  const body = items
+    .map(
+      (i) => `<entry><title>${i.title}</title><link href="${i.link}"/><id>${i.link}</id>` +
+        `<updated>${i.date.toISOString()}</updated><summary>${i.summary}</summary></entry>`,
+    )
+    .join('');
+  return { type: 'application/atom+xml', body: `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>${body}</feed>` };
+}
+
+function feeds(base) {
+  const art = (slug) => `${base}/artigo/${slug}`;
+  const folhaReal = art('folha');
+  return {
+    nacional: rss(
+      [
+        {
+          title: 'Congresso discute regulação da inteligência artificial no país',
+          link: `${art('regulacao')}?utm_source=rss`,
+          summary: 'Projeto de lei sobre IA avança no Senado e preocupa big techs.',
+          date: hoursAgo(1),
+          image: `${base}/img1.jpg`,
+        },
+        { title: 'Câmara aprova pacote econômico antes da eleição', link: art('eleicao'), summary: 'Votação ocorreu na madrugada.', date: hoursAgo(2) },
+        // Mesma matéria, mesmo veículo, publicada em outra categoria: deve contar uma vez só
+        { title: 'Câmara aprova pacote econômico antes da eleição', link: `${base}/outra-categoria/eleicao`, summary: 'Votação ocorreu na madrugada.', date: hoursAgo(2) },
+        // Entretenimento: cortado por config/filtros.json (urlContem "cnnbrasil.com.br/pop/")
+        { title: '“A Fazenda”: peão é eliminado', link: `${base}/cnnbrasil.com.br/pop/realities/fazenda`, summary: 'Reality.', date: hoursAgo(1) },
+        { title: 'Matéria com paywall', link: art('curta'), summary: 'Só assinantes.', date: hoursAgo(3) },
+      ],
+      { latin1: true },
+    ),
+    // Dois feeds da "Folha" embrulham o mesmo link real num redirecionamento diferente
+    'folha-tec': rss([{ title: 'Mercado reage à alta dos juros', link: `${base}/redir/online/tec/rss091/*${folhaReal}`, summary: 'Bolsa cai.', date: hoursAgo(1) }]),
+    'folha-mercado': rss([{ title: 'Mercado reage à alta dos juros', link: `${base}/redir/online/mercado/rss091/*${folhaReal}`, summary: 'Bolsa cai.', date: hoursAgo(1) }]),
+    global: atom([
+      { title: 'Military drones guided by AI reshape the war in Ukraine', link: art('drones'), summary: 'Engineers adapt commercial hardware.', date: hoursAgo(1) },
+      { title: 'Chipmakers rally as AI demand grows', link: art('chips'), summary: 'Nvidia and TSMC shares rise.', date: hoursAgo(4) },
+    ]),
+  };
+}
+
+/** WAV curtinho (0,2 s de silêncio) para o Piper falso. */
+function wav() {
+  const rate = 8000;
+  const samples = rate / 5;
+  const buf = Buffer.alloc(44 + samples * 2);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + samples * 2, 4);
+  buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(samples * 2, 40);
+  return buf;
+}
+
+const VOZES = [
+  { id: 'pt_BR-faber-medium', lang: 'pt-BR', nome: 'Faber (português BR)', pronta: true },
+  { id: 'en_US-lessac-medium', lang: 'en-US', nome: 'Lessac (inglês EUA)', pronta: true },
+];
+
+const readBody = (req) =>
+  new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => (data += c));
+    req.on('end', () => resolve(data ? JSON.parse(data) : {}));
+  });
+
+/** Sobe o "mundo externo" falso. Guarda as chamadas recebidas para os testes conferirem. */
+async function startExternal() {
+  const calls = { translate: [], falar: [] };
+  let base = '';
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const send = (status, type, body) => {
+      res.writeHead(status, { 'Content-Type': type });
+      res.end(body);
+    };
+    const feed = /^\/rss\/(.+)$/.exec(url.pathname)?.[1];
+    if (feed) {
+      const f = feeds(base)[feed];
+      return f ? send(200, f.type, f.body) : send(404, 'text/plain', 'x');
+    }
+    const slug = /^\/artigo\/(\w+)$/.exec(url.pathname)?.[1];
+    if (slug && ARTIGOS[slug]) {
+      const a = ARTIGOS[slug];
+      const html = `<!doctype html><html><head><title>${a.title}</title></head><body><article><h1>${a.title}</h1>${a.paragraphs
+        .map((p, i) => (i === 2 ? `<h2>Subtítulo ${i}</h2><p>${p}</p>` : `<p>${p}</p>`))
+        .join('')}</article></body></html>`;
+      return send(200, 'text/html; charset=utf-8', html);
+    }
+    if (url.pathname === '/lt/translate' && req.method === 'POST') {
+      const body = await readBody(req);
+      calls.translate.push(body);
+      const q = Array.isArray(body.q) ? body.q : [body.q];
+      return send(200, 'application/json', JSON.stringify({ translatedText: q.map((t) => (t ? `PT ${t}` : '')) }));
+    }
+    if (url.pathname === '/voz/vozes') return send(200, 'application/json', JSON.stringify(VOZES));
+    if (url.pathname === '/voz/falar' && req.method === 'POST') {
+      calls.falar.push(await readBody(req));
+      return send(200, 'audio/wav', wav());
+    }
+    if (url.pathname.endsWith('.jpg')) return send(200, 'image/jpeg', Buffer.alloc(10));
+    send(404, 'text/plain', 'não encontrado');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  return { server, base, calls };
+}
+
+function writeFontes(dir, base) {
+  const fontes = [
+    { id: 'teste-nac', nome: 'Teste BR', regiao: 'nacional', area: 'geral', idioma: 'pt', url: `${base}/rss/nacional` },
+    { id: 'teste-folha-tec', nome: 'Folha Teste', regiao: 'nacional', area: 'tecnologia', idioma: 'pt', url: `${base}/rss/folha-tec` },
+    { id: 'teste-folha-mercado', nome: 'Folha Teste', regiao: 'nacional', area: 'mercado', idioma: 'pt', url: `${base}/rss/folha-mercado` },
+    { id: 'teste-glo', nome: 'Teste Global', regiao: 'global', area: 'tecnologia', idioma: 'en', url: `${base}/rss/global` },
+    { id: 'teste-quebrada', nome: 'Quebrada', regiao: 'global', area: 'geral', url: 'http://127.0.0.1:1/nada' },
+  ];
+  const file = path.join(dir, 'fontes.json');
+  fs.writeFileSync(file, JSON.stringify({ fontes }));
+  return file;
+}
+
+const freePort = () =>
+  new Promise((resolve) => {
+    const s = http.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function waitFor(check, { timeout = 20000, every = 150, what = 'condição' } = {}) {
+  const end = Date.now() + timeout;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await check();
+      if (last) return last;
+    } catch (err) {
+      last = err;
+    }
+    await sleep(every);
+  }
+  throw new Error(`Tempo esgotado esperando ${what} (último: ${last})`);
+}
+
+/**
+ * Sobe tudo e espera a primeira coleta e as traduções terminarem.
+ * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }).
+ */
+export async function startPainel(options = {}) {
+  const ext = await startExternal();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feira-e2e-'));
+  const port = await freePort();
+  const env = {
+    ...process.env,
+    PORT: String(port),
+    DATA_DIR: path.join(dir, 'data'),
+    FONTES_FILE: writeFontes(dir, ext.base),
+    LT_URL: `${ext.base}/lt`,
+    VOZ_URL: `${ext.base}/voz`,
+    EDITION_TIME: '24:00', // nunca dispara sozinha durante o teste
+    FETCH_TIMEOUT_MS: '3000',
+    ...options.env,
+  };
+  fs.mkdirSync(env.DATA_DIR, { recursive: true });
+  const child = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  child.stdout.on('data', (d) => (log += d));
+  child.stderr.on('data', (d) => (log += d));
+  const url = `http://127.0.0.1:${port}`;
+  const api = async (p, opts = {}) => {
+    const res = await fetch(`${url}${p}`, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    const type = res.headers.get('content-type') || '';
+    const body = type.includes('json') ? await res.json() : Buffer.from(await res.arrayBuffer());
+    return { status: res.status, type, body, headers: res.headers };
+  };
+
+  await waitFor(() => log.includes('rodando'), { what: 'o painel subir', timeout: 15000 });
+  await waitFor(
+    async () => {
+      const { body } = await api('/api/sources');
+      return body.every((s) => s.status) && body;
+    },
+    { what: 'a primeira coleta' },
+  );
+  if (env.LT_URL) {
+    await waitFor(
+      async () => (await api('/api/feed')).body.items.filter((i) => i.idioma === 'en').every((i) => i.titlePt),
+      { what: 'as traduções dos títulos' },
+    );
+  }
+
+  const stop = async () => {
+    child.kill('SIGTERM');
+    await new Promise((r) => child.once('exit', r));
+    await new Promise((r) => ext.server.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  return { url, api, ext, dir, env, stop, log: () => log };
+}
+
+/** Caminho do Chrome para os testes de navegador (CHROME_PATH ou instalações comuns). */
+export function chromePath() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
