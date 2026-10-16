@@ -15,11 +15,13 @@ services:
       RETENTION_DAYS: ${RETENTION_DAYS:-3}
       LT_URL: ${LT_URL-http://translate:5000}
       LT_TARGET: ${LT_TARGET:-pt}
+      VOZ_URL: ${VOZ_URL-http://voz:5000}
     volumes:
       - feira-data:/app/data # notícias, matérias salvas e favoritos
       - ./config:/app/config:ro # fontes.json e tags.json editáveis sem rebuild
     depends_on:
       - translate
+      - voz
 
   translate:
     image: libretranslate/libretranslate:latest
@@ -30,6 +32,14 @@ services:
     volumes:
       - lt-models:/home/libretranslate/.local # modelos ficam salvos entre reinícios
 
+  voz:
+    build: ./voz
+    container_name: feira-voz
+    restart: unless-stopped
+    volumes:
+      - voz-models:/data # vozes do Piper (~60 MB cada), baixadas no primeiro uso
+
 volumes:
   feira-data:
   lt-models:
+  voz-models:

@@ -9,7 +9,7 @@ Painel pessoal de notícias que roda na sua máquina como PWA. Ele junta veícul
 - **Atualizar:** botão para buscar em todas as fontes na hora.
 - **Tags e filtros:** busca por texto, período, fonte e tags. Há tags combinadas, como *Tech × Geopolítica*, *IA × Política* e *IA × Mercado*. Notícias com tag combinada aparecem nas duas seções.
 - **Ler matéria:** expande o card e mostra o texto completo em modo leitura.
-- **Ouvir:** leitura em voz alta com as vozes do navegador. O botão no cabeçalho da seção lê as manchetes com resumo; o botão no leitor lê a matéria inteira. A barra PLAYER, no rodapé, tem pausar, voltar e avançar trecho, velocidade de 0,75× a 3× e escolha de voz por idioma. Cada texto sai na voz do idioma em que está na tela. Atalhos: Alt+P pausa ou continua; Alt+← e Alt+→ pulam trecho. No Chrome, as vozes "Google" são online: o texto lido passa pelos servidores do Google.
+- **Ouvir:** leitura em voz alta. O botão no cabeçalho da seção lê as manchetes com resumo; o botão no leitor lê a matéria inteira. A barra PLAYER, no rodapé, tem pausar, voltar e avançar trecho, velocidade de 0,75× a 3× e escolha de voz por idioma (as teclas de mídia do teclado também funcionam). Cada texto sai na voz do idioma em que está na tela. A voz padrão é o Piper, local, no container `voz`: a velocidade é aplicada na própria síntese até onde o modelo acelera bem (~1,5×) e o resto pelo tocador, mantendo o tom, o que evita a fala embolada das vozes online do Chrome em velocidade alta. Cada voz (~60 MB) é baixada no primeiro uso; português e inglês já vêm na subida. Sem o container, o painel usa as vozes do navegador. Atalhos: Alt+P pausa ou continua; Alt+← e Alt+→ pulam trecho.
 - **Tradutor:** seções com notícias em outro idioma têm o botão *Tradutor* no cabeçalho. Ligado (padrão), títulos, resumos e matérias aparecem em português; desligado, no idioma original. A escolha fica salva por seção. A matéria é traduzida aos poucos: os primeiros trechos chegam em poucos segundos e o resto aparece no original até ficar pronto.
 - **Favoritos:** ficam salvos no servidor junto com o texto da matéria e nunca expiram.
 - **IDs visíveis** (`NAC-TEC-03`, `LIVE`, `FILTROS`…): servem para apontar exatamente onde mudar algo. O botão **IDs** esconde ou mostra.
@@ -54,6 +54,7 @@ Tudo tem valor padrão. Para mudar, copie `.env.example` para `.env` e edite.
 | `LIVE_INTERVAL_MIN` | `5` | Intervalo do "Ao vivo" |
 | `RETENTION_DAYS` | `3` | Dias de notícias guardadas |
 | `LT_URL` | `http://translate:5000` | LibreTranslate. Deixe vazio para desligar a tradução |
+| `VOZ_URL` | `http://voz:5000` | Voz local (Piper) do leitor em voz alta. Deixe vazio para usar só as vozes do navegador |
 
 ### Fontes: `config/fontes.json`
 
@@ -89,6 +90,7 @@ src/
   translator.js  tradução via LibreTranslate
   article.js     extração do texto completo (Mozilla Readability)
   store.js       armazenamento em JSON no volume /app/data
+voz/             container da voz local (Piper + servidor HTTP em Python)
 public/          interface (HTML/CSS/JS puros, sem build) + PWA; leitor.js = voz
 config/          fontes.json, tags.json e filtros.json
 test/            testes (npm test)

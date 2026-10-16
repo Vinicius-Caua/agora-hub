@@ -151,6 +151,33 @@ app.post('/api/article/:id/translate', async (req, res) => {
   }
 });
 
+/* Voz local (Piper): o painel fala com o container só por aqui */
+app.get('/api/voz/vozes', async (_req, res) => {
+  if (!config.vozUrl) return res.json([]);
+  try {
+    const r = await fetch(`${config.vozUrl}/vozes`, { signal: AbortSignal.timeout(3000) });
+    res.json(r.ok ? await r.json() : []);
+  } catch {
+    res.json([]); // sem o container, o painel usa as vozes do navegador
+  }
+});
+
+app.post('/api/voz/falar', async (req, res) => {
+  if (!config.vozUrl) return res.status(503).json({ error: 'Voz local desligada' });
+  try {
+    const r = await fetch(`${config.vozUrl}/falar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body || {}),
+      signal: AbortSignal.timeout(180000), // a primeira fala de uma voz inclui o download dela
+    });
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.status(r.status).type(r.headers.get('content-type') || 'application/octet-stream').send(buf);
+  } catch (err) {
+    res.status(502).json({ error: `Voz local indisponível (${err.message})` });
+  }
+});
+
 app.get('/api/favorites', (_req, res) => {
   const list = Object.values(favs.data.items).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   res.json(list.map((f) => ({ ...f.item, savedAt: f.savedAt })));

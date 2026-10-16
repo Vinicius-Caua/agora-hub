@@ -19,6 +19,8 @@ export const config = {
   ltUrl: (process.env.LT_URL ?? 'http://translate:5000').replace(/\/$/, ''),
   ltApiKey: process.env.LT_API_KEY || '',
   ltTarget: process.env.LT_TARGET || 'pt',
+  // Voz local (Piper) para o leitor em voz alta (deixe vazio para usar só as vozes do navegador)
+  vozUrl: (process.env.VOZ_URL ?? 'http://voz:5000').replace(/\/$/, ''),
   dataDir: process.env.DATA_DIR || path.join(ROOT, 'data'),
   fontesFile: process.env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),
   tagsFile: process.env.TAGS_FILE || path.join(ROOT, 'config', 'tags.json'),
