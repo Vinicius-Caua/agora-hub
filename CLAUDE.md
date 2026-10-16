@@ -22,10 +22,12 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
 - `data/` (notícias, matérias, favoritos) nunca entra no git.
 
 ## Stack
-- Node 22 + Express em `src/`. Front-end em HTML/CSS/JS puro, sem build, em `public/`.
+- Node 22 + Express em `src/`, em camadas: `domain/` (regras puras) → `application/` (casos de uso, dependências injetadas) → `infrastructure/` (adaptadores) e `interface/` (HTTP, SSE, relógios). `server.js` só compõe.
+- Front-end em HTML/CSS/JS puro, sem build, em `public/js/`: `components/` (funções puras que devolvem HTML), `hooks/` (ações), `state/`, `views/`, `services/`, `player/`.
+- Código simples: funções pequenas, sem `if` aninhado, retorno cedo.
 - Configuração editável em `config/fontes.json` e `config/tags.json`. Esses arquivos são relidos a cada coleta, sem precisar reiniciar.
 - Dados em JSON no volume Docker `feira-data`.
-- `npm test` roda os testes com fixtures locais.
+- `npm test` roda os testes unitários e os de regressão (API contra serviços falsos e interface no Chrome headless). Rodar antes de cada commit.
 - Detalhes no README.md.
 
 ## Estado em 16/10/2026

@@ -81,20 +81,44 @@ Corta o que não interessa (entretenimento, reality, guias de compra, publicidad
 
 ## Estrutura
 
+Backend em camadas (as de dentro não conhecem as de fora):
+
 ```
 src/
-  server.js      API, SSE (ao vivo), agendamento da edição
-  fetcher.js     coleta dos feeds, normalização e deduplicação
-  tagger.js      classificação por tags
-  filtro.js      descarte de entretenimento e publicidade (config/filtros.json)
-  translator.js  tradução via LibreTranslate
-  article.js     extração do texto completo (Mozilla Readability)
-  store.js       armazenamento em JSON no volume /app/data
-voz/             container da voz local (Piper + servidor HTTP em Python)
-public/          interface (HTML/CSS/JS puros, sem build) + PWA; leitor.js = voz
-config/          fontes.json, tags.json e filtros.json
-test/            testes (npm test)
+  domain/          regras puras, sem I/O: notícia, link, texto, tags, filtro, matéria, edição
+  application/     casos de uso com dependências injetadas: coletar, limpar, traduzir
+                   manchetes e matéria, ler matéria, favoritos, feed, redação (orquestra tudo)
+  infrastructure/  mundo externo: RSS, Readability, LibreTranslate, Piper, arquivos JSON, config
+  interface/       HTTP (rotas Express finas, tempo real por SSE) e relógios (edição, ao vivo)
+  shared/          utilitários genéricos (pool de concorrência, hora no fuso)
+  server.js        composição: cria as peças e liga umas nas outras
 ```
+
+Front-end em módulos ES, sem build:
+
+```
+public/js/
+  main.js          liga os eventos da tela aos hooks e inicia
+  components/      pedaços de tela (Card, Reader, Section, LiveList…): recebem dados, devolvem HTML
+  hooks/           ações e efeitos (useArticle, useFilters, useLive…): mudam o estado e redesenham
+  state/           estado único, seletores puros e idioma por seção
+  views/render.js  desenha o estado na tela
+  services/        API e canal ao vivo
+  player/          leitor em voz alta (motores Piper e navegador, vozes, frases, barra)
+  core/ lib/       DOM, HTML, formatação, preferências e busca
+voz/               container da voz local (Piper + servidor HTTP em Python)
+config/            fontes.json, tags.json e filtros.json
+```
+
+## Testes
+
+`npm test` roda tudo (~10 s):
+
+- `test/unit/`: domínio, casos de uso (com dependências falsas em memória) e partes puras do front.
+- `test/api.regression.test.js`: sobe o painel de verdade contra um "mundo externo" falso (feeds RSS/Atom, páginas, LibreTranslate e Piper) e confere cada rota da API.
+- `test/e2e.regression.test.js`: abre o painel no Chrome headless (puppeteer-core, usando o Chrome instalado) e testa abas, Tradutor, busca, leitor, favoritos, Fontes e PLAYER. Sem Chrome, é pulado; para indicar outro caminho, use `CHROME_PATH`.
+
+Os testes de regressão não importam nada de `src/`, então valem para qualquer reorganização interna.
 
 ## Desenvolvimento sem Docker
 
