@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feira de Notícias Mundiais</title>
+    <meta name="description" content="Painel pessoal de notícias nacionais e globais: tecnologia, IA, política e mercado." />
+    <meta name="theme-color" content="#1c1b18" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script>
+      try {
+        const t = localStorage.getItem('feira:tema');
+        if (t) document.documentElement.dataset.theme = t;
+        if (localStorage.getItem('feira:ids') === 'off') document.documentElement.classList.add('pre-no-ids');
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <!-- TOPO -->
+    <header class="topbar">
+      <div class="wrap">
+        <div class="brand">
+          <h1>Feira de Notícias <small>Mundiais</small> <span class="uid">TOPO</span></h1>
+          <div class="dateline" id="dateline">Carregando…</div>
+        </div>
+        <div class="actions">
+          <span class="conn" id="conn" title="Conexão em tempo real"><i></i><span>offline</span></span>
+          <button class="btn primary" id="btn-refresh" title="Buscar notícias agora em todas as fontes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span class="lbl">Atualizar</span>
+          </button>
+          <button class="btn ghost" id="btn-ids" aria-pressed="true" title="Mostrar/ocultar os IDs das seções">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg>
+            <span class="lbl">IDs</span>
+          </button>
+          <button class="btn ghost" id="btn-theme" title="Alternar tema">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+            <span class="lbl" id="theme-label">Tema</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ABAS -->
+    <nav class="tabs-bar" aria-label="Regiões">
+      <div class="wrap" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-tab="nacional">Nacional <span class="count" data-count="nacional"></span></button>
+        <button class="tab" role="tab" data-tab="global">Global <span class="count" data-count="global"></span></button>
+        <button class="tab" role="tab" data-tab="favoritos">Favoritos <span class="count" data-count="favoritos"></span></button>
+        <span class="uid">ABAS</span>
+      </div>
+    </nav>
+
+    <main class="wrap">
+      <!-- FILTROS -->
+      <section class="filters" aria-label="Filtros">
+        <div class="filters-head">
+          <label class="field search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">Buscar</span>
+            <input id="f-q" type="search" placeholder="Buscar por palavra, empresa, país…" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="sr-only">Período</span>
+            <select id="f-hours">
+              <option value="12">Últimas 12h</option>
+              <option value="24" selected>Últimas 24h</option>
+              <option value="48">Últimas 48h</option>
+              <option value="72">Últimos 3 dias</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="sr-only">Fonte</span>
+            <select id="f-source"><option value="">Todas as fontes</option></select>
+          </label>
+          <button class="btn small ghost" id="f-clear" hidden>Limpar filtros</button>
+          <span class="uid">FILTROS</span>
+        </div>
+        <div class="chips" id="f-tags"><span class="chip-label">Tags:</span></div>
+      </section>
+
+      <div class="layout">
+        <div class="sections" id="sections"></div>
+
+        <aside class="aside">
+          <!-- AO VIVO -->
+          <section class="panel live-panel" aria-label="Ao vivo">
+            <div class="panel-head">
+              <span class="live-dot"></span>
+              <h2>Ao vivo</h2>
+              <span class="uid">LIVE</span>
+            </div>
+            <div class="live-sub" id="live-sub">Últimas notícias de todas as fontes</div>
+            <ul class="live-list" id="live-list"></ul>
+          </section>
+
+          <!-- FONTES -->
+          <details class="panel sources" id="sources">
+            <summary class="panel-head">
+              <h2>Fontes</h2>
+              <span class="src-health" id="src-health"></span>
+              <span class="uid">FONTES</span>
+            </summary>
+            <ul class="src-list" id="src-list"></ul>
+          </details>
+        </aside>
+      </div>
+    </main>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
