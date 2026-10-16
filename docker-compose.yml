@@ -1,0 +1,35 @@
+# Sobe tudo com:  docker compose up -d --build
+# Painel em:      http://localhost:8787
+
+services:
+  app:
+    build: .
+    container_name: feira-noticias
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8787}:8787" # só acessível nesta máquina
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      EDITION_TIME: ${EDITION_TIME:-06:00}
+      LIVE_INTERVAL_MIN: ${LIVE_INTERVAL_MIN:-5}
+      RETENTION_DAYS: ${RETENTION_DAYS:-3}
+      LT_URL: ${LT_URL-http://translate:5000}
+      LT_TARGET: ${LT_TARGET:-pt}
+    volumes:
+      - feira-data:/app/data # notícias, matérias salvas e favoritos
+      - ./config:/app/config:ro # fontes.json e tags.json editáveis sem rebuild
+    depends_on:
+      - translate
+
+  translate:
+    image: libretranslate/libretranslate:latest
+    container_name: feira-tradutor
+    restart: unless-stopped
+    environment:
+      LT_LOAD_ONLY: en,pt # baixa só inglês e português (bem mais leve)
+    volumes:
+      - lt-models:/home/libretranslate/.local # modelos ficam salvos entre reinícios
+
+volumes:
+  feira-data:
+  lt-models:
