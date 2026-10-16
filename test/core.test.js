@@ -1,0 +1,76 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'feira-test-'));
+let server;
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const file = req.url.includes('nacional') ? 'nacional-latin1.xml' : 'global-atom.xml';
+    const body = fs.readFileSync(path.join(here, 'fixtures', file));
+    res.writeHead(200, {
+      'Content-Type': file.includes('latin1') ? 'application/rss+xml; charset=ISO-8859-1' : 'application/atom+xml',
+    });
+    // a fixture está em UTF-8 no repositório; convertemos para latin1 para simular feeds brasileiros
+    res.end(file.includes('latin1') ? Buffer.from(body.toString('utf8'), 'latin1') : body);
+  });
+  await new Promise((r) => server.listen(0, r));
+  const { port } = server.address();
+  const fontes = {
+    fontes: [
+      { id: 'teste-nac', nome: 'Teste BR', regiao: 'nacional', area: 'geral', idioma: 'pt', url: `http://127.0.0.1:${port}/nacional` },
+      { id: 'teste-glo', nome: 'Teste Global', regiao: 'global', area: 'geral', idioma: 'en', url: `http://127.0.0.1:${port}/global` },
+      { id: 'teste-quebrada', nome: 'Quebrada', regiao: 'global', area: 'geral', url: `http://127.0.0.1:1/nada` },
+    ],
+  };
+  fs.writeFileSync(path.join(tmp, 'fontes.json'), JSON.stringify(fontes));
+  process.env.FONTES_FILE = path.join(tmp, 'fontes.json');
+  process.env.DATA_DIR = tmp;
+  process.env.RETENTION_DAYS = '36500';
+  process.env.LT_URL = '';
+});
+
+after(() => server.close());
+
+test('stripHtml e truncate', async () => {
+  const { stripHtml, truncate, normalizeLink } = await import('../src/util.js');
+  assert.equal(stripHtml('<p>Olá &amp; <b>mundo</b>&#33;</p>'), 'Olá & mundo !');
+  assert.ok(truncate('palavra '.repeat(100), 50).endsWith('…'));
+  assert.equal(normalizeLink('https://a.com/x?utm_source=rss&id=2#top'), 'https://a.com/x?id=2');
+});
+
+test('tags: siglas e nomes respeitam a caixa', async () => {
+  const { classify } = await import('../src/tagger.js');
+  const a = classify({ title: 'A meta fiscal e o que muda aí', area: 'geral' });
+  assert.ok(!a.tags.includes('ia'));
+  assert.ok(!a.tags.includes('big-tech'));
+  const b = classify({ title: 'Meta lança novo modelo de IA', area: 'tecnologia' });
+  assert.ok(b.tags.includes('ia') && b.tags.includes('big-tech'));
+  const c = classify({ title: 'AI-guided drones change the war in Ukraine', area: 'geral' });
+  assert.ok(c.tags.includes('tech-geopolitica'));
+  assert.deepEqual(c.areas.sort(), ['geral', 'tecnologia']);
+});
+
+test('coleta: lê RSS latin1 e Atom, deduplica e registra falhas', async () => {
+  const { fetchAll } = await import('../src/fetcher.js');
+  const { db } = await import('../src/store.js');
+  const fresh = await fetchAll();
+  assert.equal(fresh.length, 4);
+  const titles = fresh.map((i) => i.title);
+  assert.ok(titles.includes('Congresso discute regulação da inteligência artificial no país'));
+  const regul = fresh.find((i) => i.title.startsWith('Congresso'));
+  assert.equal(regul.link, 'http://localhost/noticia-1');
+  assert.equal(regul.image, 'http://localhost/img1.jpg');
+  assert.ok(regul.tags.includes('ia-politica'));
+  assert.ok(regul.areas.includes('tecnologia'));
+  const again = await fetchAll();
+  assert.equal(again.length, 0, 'segunda coleta não deve duplicar');
+  assert.equal(db.data.meta.sources['teste-quebrada'].ok, false);
+  assert.equal(db.data.meta.sources['teste-nac'].ok, true);
+});
