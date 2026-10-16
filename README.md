@@ -1,0 +1,115 @@
+# Feira de Notícias Mundiais
+
+Painel pessoal de notícias que roda na sua máquina como PWA. Ele junta veículos oficiais nacionais e globais, separa tudo por região e por tema e traduz as notícias globais para português.
+
+- **Abas:** Nacional · Global · Favoritos
+- **Seções:** Tecnologia & IA · Geral & Política · Mercado
+- **Edição da manhã:** sai todo dia às 06:00. Se o PC estava desligado nesse horário, ela sai assim que os containers subirem.
+- **Ao vivo:** enquanto o painel está aberto, as fontes são consultadas a cada 5 min e as novidades aparecem sozinhas.
+- **Atualizar:** botão para buscar em todas as fontes na hora.
+- **Tags e filtros:** busca por texto, período, fonte e tags. Há tags combinadas, como *Tech × Geopolítica*, *IA × Política* e *IA × Mercado*. Notícias com tag combinada aparecem nas duas seções.
+- **Ler matéria:** expande o card e mostra o texto completo em modo leitura. Notícias globais têm o botão *Traduzir matéria*.
+- **Favoritos:** ficam salvos no servidor junto com o texto da matéria e nunca expiram.
+- **IDs visíveis** (`NAC-TEC-03`, `LIVE`, `FILTROS`…): servem para apontar exatamente onde mudar algo. O botão **IDs** esconde ou mostra.
+
+## Subir
+
+Requisitos: Docker com o plugin `compose`.
+
+```bash
+docker compose up -d --build
+```
+
+Depois é só abrir **http://localhost:8787**.
+
+> Na primeira vez, o tradutor (LibreTranslate) baixa os modelos de inglês e português, o que pode levar alguns minutos. Até lá, as notícias globais aparecem em inglês com a etiqueta `EN` e são traduzidas automaticamente quando o tradutor fica pronto.
+
+Comandos úteis:
+
+```bash
+docker compose logs -f app        # acompanhar a coleta
+docker compose restart app        # reiniciar só o painel
+docker compose down               # parar (os dados ficam no volume)
+git pull && docker compose up -d --build   # atualizar o código
+```
+
+## Instalar como app (PWA) no Ubuntu
+
+1. Abra `http://localhost:8787` no **Google Chrome, Chromium ou Microsoft Edge**.
+2. Clique no ícone de instalar, no lado direito da barra de endereço. Se ele não aparecer, use o menu ⋮ e procure a opção de instalar a página como app.
+3. O app passa a aparecer no menu de aplicativos do Ubuntu e abre em janela própria.
+
+O Firefox não instala PWA no Linux. Como o endereço é `localhost`, não precisa de HTTPS.
+
+## Configurar
+
+Tudo tem valor padrão. Para mudar, copie `.env.example` para `.env` e edite.
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `PORT` | `8787` | Porta do painel |
+| `EDITION_TIME` | `06:00` | Horário da edição da manhã |
+| `LIVE_INTERVAL_MIN` | `5` | Intervalo do "Ao vivo" |
+| `RETENTION_DAYS` | `3` | Dias de notícias guardadas |
+| `LT_URL` | `http://translate:5000` | LibreTranslate. Deixe vazio para desligar a tradução |
+
+### Fontes: `config/fontes.json`
+
+Cada fonte é um feed RSS ou Atom oficial:
+
+```json
+{ "id": "g1-politica", "nome": "g1", "regiao": "nacional", "area": "geral", "idioma": "pt", "url": "https://g1.globo.com/rss/g1/politica/" }
+```
+
+- `regiao`: `nacional` ou `global`
+- `area`: `tecnologia`, `geral` ou `mercado`
+- `"ativo": false` desliga a fonte sem apagar
+- `"tags": ["ia"]` força uma tag em tudo daquela fonte
+
+O painel **Fontes**, na lateral, mostra quais feeds estão funcionando e o erro dos que falharam. Se um veículo mudar o endereço do RSS, é só corrigir aqui e clicar em **Atualizar**. Não precisa reiniciar.
+
+### Tags: `config/tags.json`
+
+As tags são definidas por termos, sem diferenciar acento. Um termo escrito com alguma letra maiúscula (`IA`, `AI`, `Meta`, `Fed`) casa respeitando a caixa, para não confundir com palavras comuns como "aí" ou "meta". O bloco `combinacoes` cria as tags cruzadas.
+
+## Estrutura
+
+```
+src/
+  server.js      API, SSE (ao vivo), agendamento da edição
+  fetcher.js     coleta dos feeds, normalização e deduplicação
+  tagger.js      classificação por tags
+  translator.js  tradução via LibreTranslate
+  article.js     extração do texto completo (Mozilla Readability)
+  store.js       armazenamento em JSON no volume /app/data
+public/          interface (HTML/CSS/JS puros, sem build) + PWA
+config/          fontes.json e tags.json
+test/            testes (npm test)
+```
+
+## Desenvolvimento sem Docker
+
+```bash
+npm install
+LT_URL= npm start     # sem tradutor
+npm test
+```
+
+## Commits
+
+O projeto segue o padrão `prefixo: descrição`:
+
+- `feat:` funcionalidade nova
+- `fix:` correção
+- `style:` visual ou CSS
+- `refactor:` reorganização sem mudar o comportamento
+- `docs:` documentação
+- `test:` testes
+- `chore:` manutenção, dependências e config
+
+## Próximos passos (ideias)
+
+- Camada opcional de IA (Claude API com chave própria), para resumos melhores, tradução de mais qualidade e um "radar" de notícias quentes que agrupe a mesma história vista em várias fontes
+- Cotações (Ibovespa, Nasdaq, dólar, ações de IA) no topo
+- Marcar como lida e esconder lidas
+- Notificações do sistema para notícias quentes
