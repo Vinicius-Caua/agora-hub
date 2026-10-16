@@ -10,7 +10,9 @@ export function hashId(input) {
 /** Remove parâmetros de rastreamento para deduplicar links. */
 export function normalizeLink(link) {
   try {
-    const u = new URL(link.trim());
+    // Redirecionadores que trazem o endereço real depois de "*" (ex.: redir.folha.com.br/.../*https://...)
+    const wrapped = /\*(https?(?::|%3A)\/\/.+)$/i.exec(link.trim())?.[1];
+    const u = new URL(wrapped ? decodeURIComponent(wrapped) : link.trim());
     for (const k of [...u.searchParams.keys()]) {
       if (/^(utm_|fbclid|gclid|cmpid|ref|xtor|at_)/i.test(k)) u.searchParams.delete(k);
     }

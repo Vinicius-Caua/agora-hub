@@ -43,6 +43,10 @@ test('stripHtml e truncate', async () => {
   assert.equal(stripHtml('<p>Olá &amp; <b>mundo</b>&#33;</p>'), 'Olá & mundo !');
   assert.ok(truncate('palavra '.repeat(100), 50).endsWith('…'));
   assert.equal(normalizeLink('https://a.com/x?utm_source=rss&id=2#top'), 'https://a.com/x?id=2');
+  // A Folha embrulha o link real num redirecionamento diferente para cada feed
+  const real = 'https://www1.folha.uol.com.br/tec/2026/10/a-eleicao.shtml';
+  assert.equal(normalizeLink(`https://redir.folha.com.br/redir/online/tec/rss091/*${real}`), real);
+  assert.equal(normalizeLink(`https://redir.folha.com.br/redir/online/mercado/rss091/*${real}`), real);
 });
 
 test('tags: siglas e nomes respeitam a caixa', async () => {
@@ -85,7 +89,7 @@ test('coleta: lê RSS latin1 e Atom, deduplica e registra falhas', async () => {
   const { fetchAll } = await import('../src/fetcher.js');
   const { db } = await import('../src/store.js');
   const fresh = await fetchAll();
-  assert.equal(fresh.length, 4);
+  assert.equal(fresh.length, 4, 'mesma matéria do mesmo veículo em outra URL conta uma vez só');
   const titles = fresh.map((i) => i.title);
   assert.ok(titles.includes('Congresso discute regulação da inteligência artificial no país'));
   const regul = fresh.find((i) => i.title.startsWith('Congresso'));

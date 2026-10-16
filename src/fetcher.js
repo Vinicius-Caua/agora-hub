@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { blockReason, loadFiltros } from './filtro.js';
 import { db, prune } from './store.js';
 import { classify, loadTags } from './tagger.js';
-import { fetchText, hashId, normalizeLink, pool, stripHtml, truncate } from './util.js';
+import { fetchText, fold, hashId, normalizeLink, pool, stripHtml, truncate } from './util.js';
 
 const parser = new Parser({
   customFields: {
@@ -90,6 +90,9 @@ async function fetchFonte(fonte) {
       }
       // Ignora itens muito antigos que reaparecem no feed
       if (Date.parse(item.publishedAt) < now - config.retentionDays * 86400000) continue;
+      // Mesmo veículo, mesmo título com outro endereço (ex.: matéria em duas categorias): é a mesma notícia
+      if (byTitle.has(titleKey(item))) continue;
+      byTitle.set(titleKey(item), item.id);
       db.data.items[item.id] = item;
       fresh.push(item);
     }
@@ -115,13 +118,32 @@ async function fetchFonte(fonte) {
 
 let running = null;
 
+const titleKey = (item) => `${item.source}|${fold(item.title)}`;
+let byTitle = new Map(); // titleKey -> id, montado a cada coleta
+
+/** Ids repetidos do mesmo veículo com o mesmo título (fica o visto primeiro). */
+function duplicateIds() {
+  const keep = new Map();
+  const dups = new Set();
+  const items = Object.values(db.data.items).sort((a, b) => a.firstSeenAt.localeCompare(b.firstSeenAt));
+  for (const it of items) {
+    const k = titleKey(it);
+    if (keep.has(k)) dups.add(it.id);
+    else keep.set(k, it.id);
+  }
+  return dups;
+}
+
 /** Busca todas as fontes. Chamadas simultâneas reaproveitam a mesma execução. */
 export function fetchAll() {
   if (running) return running;
   running = (async () => {
     loadTags(); // relê config/tags.json e config/filtros.json (permite ajustar sem reiniciar)
     loadFiltros();
-    const purged = prune((item) => blockReason(item));
+    // Remove o que passou a ser filtrado e o que foi salvo com link antigo (volta já com o link certo)
+    const dups = duplicateIds();
+    const purged = prune((item) => dups.has(item.id) || blockReason(item) || normalizeLink(item.link) !== item.link);
+    byTitle = new Map(Object.values(db.data.items).map((it) => [titleKey(it), it.id]));
     if (purged) console.log(`[limpeza] ${purged} notícias removidas (antigas ou filtradas)`);
     const fontes = loadFontes();
     const known = new Set(fontes.map((f) => f.id));

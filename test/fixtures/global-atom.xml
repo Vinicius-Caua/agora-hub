@@ -10,4 +10,11 @@
     <updated>2026-10-16T11:00:00Z</updated>
     <summary>Example entry used by the automated tests about drones, missiles and artificial intelligence.</summary>
   </entry>
+  <entry>
+    <title>Military drones guided by AI reshape the war in Ukraine</title>
+    <link href="http://localhost/outra-categoria/global-1"/>
+    <id>urn:test:1b</id>
+    <updated>2026-10-16T11:05:00Z</updated>
+    <summary>Same story published again under another section URL.</summary>
+  </entry>
 </feed>
