@@ -2,6 +2,7 @@
    Feira de Notícias Mundiais — front-end (JS puro, sem build)
    ========================================================================= */
 
+import { esc, fold, markText, queryWords } from './busca.js';
 import { activeId, highlight, initPlayer, onPlayerChange, play, playingId, ttsAvailable } from './leitor.js';
 
 const AREAS = [
@@ -50,9 +51,8 @@ const state = {
 /* ------------------------------ utilidades ------------------------------- */
 
 const $ = (sel, el = document) => el.querySelector(sel);
-const esc = (s = '') =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const fold = (s = '') => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Texto escapado com o termo da busca marcado. */
+const hl = (text) => markText(text, state.filters.q);
 const pad = (n) => String(n).padStart(2, '0');
 
 const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
@@ -122,7 +122,7 @@ function passFilters(it) {
   if (f.tags.size && !it.tags.some((t) => f.tags.has(t))) return false;
   if (f.q) {
     const hay = fold(`${it.title} ${it.summary} ${it.titlePt || ''} ${it.summaryPt || ''} ${it.source}`);
-    if (!fold(f.q).split(/\s+/).every((w) => hay.includes(w))) return false;
+    if (!queryWords(f.q).every((w) => hay.includes(w))) return false;
   }
   return true;
 }
@@ -206,12 +206,12 @@ function readerHtml(it, uid, key) {
     .map((b, k) => {
       const tts = `data-tts="art|${key}|${it.id}|${k}"`;
       return b.type === 'h'
-        ? `<h4 ${tts}>${esc(b.text)}</h4>`
+        ? `<h4 ${tts}>${hl(b.text)}</h4>`
         : b.type === 'quote'
-          ? `<blockquote ${tts}>${esc(b.text)}</blockquote>`
+          ? `<blockquote ${tts}>${hl(b.text)}</blockquote>`
           : b.type === 'li'
-            ? `<li ${tts}>${esc(b.text)}</li>`
-            : `<p ${tts}>${esc(b.text)}</p>`;
+            ? `<li ${tts}>${hl(b.text)}</li>`
+            : `<p ${tts}>${hl(b.text)}</p>`;
     })
     .join('');
   const meta = [art.byline, art.siteName, `${art.words} palavras`].filter(Boolean).map(esc).join(' · ');
@@ -308,10 +308,10 @@ function cardHtml(it, uid, key) {
   <article class="card ${state.newIds.has(it.id) ? 'is-new' : ''}" id="card-${it.id}" data-id="${it.id}" data-tts="sec|${key}|${it.id}">
     <div class="card-top">${tagHtml(it)}<span class="uid">${uid}</span></div>
     <div class="card-main">
-      <h3 class="card-title" data-tts="art|${key}|${it.id}|t"><button data-act="toggle" aria-expanded="${expanded}">${esc(displayTitle(it, lang))}</button></h3>
-      ${summary ? `<p class="card-summary">${esc(summary)}</p>` : ''}
+      <h3 class="card-title" data-tts="art|${key}|${it.id}|t"><button data-act="toggle" aria-expanded="${expanded}">${hl(displayTitle(it, lang))}</button></h3>
+      ${summary ? `<p class="card-summary">${hl(summary)}</p>` : ''}
       <div class="card-meta">
-        <span class="src">${esc(it.source)}</span><span>·</span><time datetime="${it.publishedAt}" title="${new Date(it.publishedAt).toLocaleString('pt-BR')}">${timeAgo(it.publishedAt)}</time>
+        <span class="src">${hl(it.source)}</span><span>·</span><time datetime="${it.publishedAt}" title="${new Date(it.publishedAt).toLocaleString('pt-BR')}">${timeAgo(it.publishedAt)}</time>
         ${foreign ? `<span class="lang" title="${langTitle}">${translated ? `${langTag(it)}→PT` : langTag(it)}</span>` : ''}
       </div>
     </div>
@@ -388,7 +388,7 @@ function renderLive() {
       const fresh = editionAt && Date.parse(it.firstSeenAt) > editionAt;
       return `<li class="live-item ${state.newIds.has(it.id) ? 'is-new' : ''}" data-id="${it.id}" tabindex="0">
         <time datetime="${it.publishedAt}">${hhmm(it.publishedAt)}</time>
-        <span class="t">${esc(displayTitle(it, sectionLang(`${it.regiao}-${it.area}`)))}</span>
+        <span class="t">${hl(displayTitle(it, sectionLang(`${it.regiao}-${it.area}`)))}</span>
         <span class="s">${fresh ? '<span class="badge-new">NOVO</span>' : ''}${esc(it.source)} · ${it.regiao === 'global' ? 'Global' : 'Nacional'}<span class="uid">LIVE-${pad(i + 1)}</span></span>
       </li>`;
     })

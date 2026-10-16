@@ -1,6 +1,6 @@
 /* Service worker: deixa o painel instalável e abre mesmo sem rede (mostra a última edição). */
-const VERSION = 'feira-v4';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/leitor.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const VERSION = 'feira-v5';
+const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/leitor.js', '/busca.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

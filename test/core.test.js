@@ -57,6 +57,16 @@ test('tags: siglas e nomes respeitam a caixa', async () => {
   assert.deepEqual(c.areas.sort(), ['geral', 'tecnologia']);
 });
 
+test('busca: marca o termo ignorando acento e caixa, sem quebrar o HTML', async () => {
+  const { markText } = await import('../public/busca.js');
+  assert.equal(markText('Ação da Petrobras sobe', 'acao'), '<mark>Ação</mark> da Petrobras sobe');
+  assert.equal(markText('Meta e META', 'meta'), '<mark>Meta</mark> e <mark>META</mark>');
+  assert.equal(markText('drones com IA', 'IA drones'), '<mark>drones</mark> com <mark>IA</mark>');
+  assert.equal(markText('<b>x</b> & y', 'x'), '&lt;b&gt;<mark>x</mark>&lt;/b&gt; &amp; y');
+  assert.equal(markText('inteligência', 'intel gencia'), '<mark>intel</mark>i<mark>gência</mark>');
+  assert.equal(markText('sem busca', ''), 'sem busca');
+});
+
 test('filtro: corta entretenimento e publicidade sem pegar notícia séria', async () => {
   const { blockReason } = await import('../src/filtro.js');
   const no = (link, title = 'x') => assert.equal(blockReason({ link, title }), null, title);
