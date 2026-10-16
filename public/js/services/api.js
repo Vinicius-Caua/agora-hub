@@ -1,0 +1,20 @@
+/** Cliente da API do painel. Erros viram Error com a mensagem do servidor. */
+async function request(path, opts = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
+  return data;
+}
+
+const post = (path) => request(path, { method: 'POST' });
+
+export const api = {
+  feed: () => request('/api/feed?hours=72'),
+  tags: () => request('/api/tags'),
+  sources: () => request('/api/sources'),
+  favorites: () => request('/api/favorites'),
+  refresh: () => post('/api/refresh'),
+  article: (id) => request(`/api/article/${id}`),
+  translateArticle: (id, upto) => post(`/api/article/${id}/translate?ate=${upto}`),
+  setFavorite: (id, on) => request(`/api/favorites/${id}`, { method: on ? 'PUT' : 'DELETE' }),
+};

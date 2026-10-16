@@ -1,0 +1,22 @@
+import { prefs } from '../core/prefs.js';
+import { DEFAULT_FILTERS } from './constants.js';
+
+/** Estado único da interface. Os hooks mudam; views/render.js desenha a partir dele. */
+export const state = {
+  items: [],
+  meta: null,
+  tags: [],
+  tagMap: {},
+  sources: [],
+  favIds: new Set(),
+  favItems: [],
+  tab: prefs.get('aba', 'nacional'),
+  filters: DEFAULT_FILTERS(),
+  limits: {}, // seção -> quantos cards mostrar
+  expanded: new Set(), // ids com o leitor aberto
+  articles: new Map(), // id -> matéria (ou { loading } / { error })
+  articleLang: new Map(), // id -> 'pt' | 'orig' (escolha manual no leitor)
+  langMode: {}, // seção -> 'pt' | 'orig'
+  newIds: new Set(), // recém-chegadas (piscam)
+  connected: false,
+};
