@@ -1,0 +1,19 @@
+import express from 'express';
+import { articleRoutes } from './routes/articles.js';
+import { favoriteRoutes } from './routes/favorites.js';
+import { feedRoutes } from './routes/feed.js';
+import { voiceRoutes } from './routes/voice.js';
+
+/** Monta o Express: API em /api e a interface (PWA) estática. */
+export function createHttpApp(deps) {
+  const app = express();
+  app.use(express.json());
+  app.use('/api', feedRoutes(deps), articleRoutes(deps), favoriteRoutes(deps), voiceRoutes(deps));
+  app.use(
+    express.static(deps.publicDir, {
+      // O service worker precisa ser conferido sempre para o PWA pegar versões novas
+      setHeaders: (res, file) => file.endsWith('sw.js') && res.set('Cache-Control', 'no-cache'),
+    }),
+  );
+  return app;
+}

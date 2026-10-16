@@ -1,0 +1,35 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+const num = (value, fallback) => (value === undefined || value === '' || Number.isNaN(Number(value)) ? fallback : Number(value));
+/** URL de serviço opcional: variável vazia desliga; sem variável usa o padrão do docker-compose. */
+const serviceUrl = (value, fallback) => (value ?? fallback).replace(/\/$/, '');
+const env = process.env;
+
+export const config = {
+  root: ROOT,
+  publicDir: path.join(ROOT, 'public'),
+  port: num(env.PORT, 8787),
+  timezone: env.TZ || 'America/Sao_Paulo',
+  // Horário da edição da manhã (HH:MM, fuso acima)
+  editionTime: env.EDITION_TIME || '06:00',
+  // Intervalo do "Ao vivo" enquanto o painel está aberto
+  liveIntervalMin: num(env.LIVE_INTERVAL_MIN, 5),
+  // Quantos dias de notícias manter (favoritos nunca são apagados)
+  retentionDays: num(env.RETENTION_DAYS, 3),
+  // LibreTranslate (deixe vazio para desligar a tradução)
+  ltUrl: serviceUrl(env.LT_URL, 'http://translate:5000'),
+  ltApiKey: env.LT_API_KEY || '',
+  ltTarget: env.LT_TARGET || 'pt',
+  // Voz local (Piper) para o leitor em voz alta (deixe vazio para usar só as vozes do navegador)
+  vozUrl: serviceUrl(env.VOZ_URL, 'http://voz:5000'),
+  dataDir: env.DATA_DIR || path.join(ROOT, 'data'),
+  fontesFile: env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),
+  tagsFile: env.TAGS_FILE || path.join(ROOT, 'config', 'tags.json'),
+  filtrosFile: env.FILTROS_FILE || path.join(ROOT, 'config', 'filtros.json'),
+  fetchConcurrency: num(env.FETCH_CONCURRENCY, 6),
+  fetchTimeoutMs: num(env.FETCH_TIMEOUT_MS, 15000),
+  userAgent: env.USER_AGENT || 'Mozilla/5.0 (X11; Linux x86_64) FeiraDeNoticias/0.1 (leitor pessoal de RSS)',
+};

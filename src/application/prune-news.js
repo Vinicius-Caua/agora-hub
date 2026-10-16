@@ -1,0 +1,20 @@
+import { isExpired } from '../domain/news-item.js';
+
+const DAY = 86400000;
+
+/**
+ * Tira do painel as notícias vencidas (e as que `shouldDrop` apontar), apagando o texto
+ * salvo delas, exceto de favoritos. Devolve quantas saíram.
+ */
+export function createPruneNews({ news, favorites, articles, retentionDays, now = Date.now }) {
+  return function pruneNews(shouldDrop = () => false) {
+    const cutoff = now() - retentionDays * DAY;
+    const doomed = news.all().filter((item) => isExpired(item, cutoff) || shouldDrop(item));
+    for (const item of doomed) {
+      news.remove(item.id);
+      if (!favorites.has(item.id)) articles.remove(item.id);
+    }
+    if (doomed.length) news.save();
+    return doomed.length;
+  };
+}
