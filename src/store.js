@@ -54,12 +54,12 @@ export function writeArticle(id, article) {
 }
 
 /** Remove notícias antigas (exceto favoritas) e o texto salvo delas. */
-export function prune() {
+export function prune(shouldDrop = () => false) {
   const cutoff = Date.now() - config.retentionDays * 86400000;
   let removed = 0;
   for (const [id, item] of Object.entries(db.data.items)) {
     const t = Date.parse(item.publishedAt || item.firstSeenAt);
-    if (t < cutoff) {
+    if (t < cutoff || shouldDrop(item)) {
       delete db.data.items[id];
       if (!favs.data.items[id]) fs.rmSync(articlePath(id), { force: true });
       removed++;

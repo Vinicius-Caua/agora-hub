@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import Parser from 'rss-parser';
 import { config } from './config.js';
-import { db } from './store.js';
+import { blockReason, loadFiltros } from './filtro.js';
+import { db, prune } from './store.js';
 import { classify, loadTags } from './tagger.js';
 import { fetchText, hashId, normalizeLink, pool, stripHtml, truncate } from './util.js';
 
@@ -72,9 +73,14 @@ async function fetchFonte(fonte) {
     const feed = await parser.parseString(text);
     const now = Date.now();
     const fresh = [];
+    let blocked = 0;
     for (const entry of feed.items || []) {
       const item = normalizeEntry(entry, fonte, now);
       if (!item) continue;
+      if (blockReason(item)) {
+        blocked++;
+        continue;
+      }
       const existing = db.data.items[item.id];
       if (existing) {
         // Mantém traduções/primeira aparição, atualiza o resto
@@ -91,6 +97,7 @@ async function fetchFonte(fonte) {
       ok: true,
       error: null,
       count: feed.items?.length || 0,
+      blocked,
       lastFetchAt: new Date().toISOString(),
       ms: Date.now() - started,
     });
@@ -112,7 +119,10 @@ let running = null;
 export function fetchAll() {
   if (running) return running;
   running = (async () => {
-    loadTags(); // relê config/tags.json (permite ajustar sem reiniciar)
+    loadTags(); // relê config/tags.json e config/filtros.json (permite ajustar sem reiniciar)
+    loadFiltros();
+    const purged = prune((item) => blockReason(item));
+    if (purged) console.log(`[limpeza] ${purged} notícias removidas (antigas ou filtradas)`);
     const fontes = loadFontes();
     const known = new Set(fontes.map((f) => f.id));
     for (const id of Object.keys(db.data.meta.sources)) if (!known.has(id)) delete db.data.meta.sources[id];

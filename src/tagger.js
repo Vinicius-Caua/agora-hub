@@ -13,21 +13,28 @@ let compiled = null;
  */
 export function loadTags() {
   const cfg = JSON.parse(fs.readFileSync(config.tagsFile, 'utf8'));
-  const tags = cfg.tags.map((t) => {
-    const exact = [];
-    const loose = [];
-    for (const term of t.termos) {
-      if (/[A-Z]/.test(term)) exact.push(escapeRe(term));
-      else loose.push(escapeRe(fold(term)));
-    }
-    return {
-      ...t,
-      exactRe: exact.length ? new RegExp(`(?<![\\p{L}\\d])(?:${exact.join('|')})(?![\\p{L}\\d])`, 'u') : null,
-      looseRe: loose.length ? new RegExp(`(?<![\\p{L}\\d])(?:${loose.join('|')})(?![\\p{L}\\d])`, 'u') : null,
-    };
-  });
+  const tags = cfg.tags.map((t) => ({ ...t, ...compileTerms(t.termos) }));
   compiled = { tags, combos: cfg.combinacoes || [] };
   return compiled;
+}
+
+/** Monta as expressões de uma lista de termos (maiúscula = respeita a caixa). */
+export function compileTerms(terms = []) {
+  const exact = [];
+  const loose = [];
+  for (const term of terms) {
+    if (/[A-Z]/.test(term)) exact.push(escapeRe(term));
+    else loose.push(escapeRe(fold(term)));
+  }
+  return {
+    exactRe: exact.length ? new RegExp(`(?<![\\p{L}\\d])(?:${exact.join('|')})(?![\\p{L}\\d])`, 'u') : null,
+    looseRe: loose.length ? new RegExp(`(?<![\\p{L}\\d])(?:${loose.join('|')})(?![\\p{L}\\d])`, 'u') : null,
+  };
+}
+
+/** Devolve o termo que casou no texto, ou null. */
+export function matchTerms({ exactRe, looseRe }, text) {
+  return (exactRe && exactRe.exec(text)?.[0]) || (looseRe && looseRe.exec(fold(text))?.[0]) || null;
 }
 
 export function tagList() {

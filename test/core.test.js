@@ -57,6 +57,20 @@ test('tags: siglas e nomes respeitam a caixa', async () => {
   assert.deepEqual(c.areas.sort(), ['geral', 'tecnologia']);
 });
 
+test('filtro: corta entretenimento e publicidade sem pegar notícia séria', async () => {
+  const { blockReason } = await import('../src/filtro.js');
+  const no = (link, title = 'x') => assert.equal(blockReason({ link, title }), null, title);
+  const yes = (link, title = 'x') => assert.ok(blockReason({ link, title }), title);
+  yes('https://www.cnnbrasil.com.br/pop/realities/a-fazenda-lexa-rebate/', '“A Fazenda”: Lexa rebate Jottapê');
+  yes('https://tecnoblog.net/achados/galaxy-watch-8/', 'Galaxy Watch 8 despenca 64%');
+  yes('https://canaltech.com.br/carros/chevrolet-faz-queima/', 'Chevrolet faz queima e vende SUV');
+  yes('https://exemplo.com/x', 'Quem sai do BBB hoje?');
+  no('https://g1.globo.com/economia/noticia/x.ghtml', 'Fazenda prevê déficit menor em 2027');
+  no('https://www1.folha.uol.com.br/mercado/x.shtml', 'A Fazenda divulgou nova meta fiscal');
+  no('https://canaltech.com.br/inteligencia-artificial/x/', 'Agente de IA apaga temporada de reality show');
+  no('https://www.nytimes.com/2026/10/16/us/x.html', 'State-Sponsored Hackers Hit Water Utilities');
+});
+
 test('coleta: lê RSS latin1 e Atom, deduplica e registra falhas', async () => {
   const { fetchAll } = await import('../src/fetcher.js');
   const { db } = await import('../src/store.js');

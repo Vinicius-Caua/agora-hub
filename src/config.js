@@ -22,6 +22,7 @@ export const config = {
   dataDir: process.env.DATA_DIR || path.join(ROOT, 'data'),
   fontesFile: process.env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),
   tagsFile: process.env.TAGS_FILE || path.join(ROOT, 'config', 'tags.json'),
+  filtrosFile: process.env.FILTROS_FILE || path.join(ROOT, 'config', 'filtros.json'),
   fetchConcurrency: num(process.env.FETCH_CONCURRENCY, 6),
   fetchTimeoutMs: num(process.env.FETCH_TIMEOUT_MS, 15000),
   userAgent:

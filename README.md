@@ -72,6 +72,10 @@ O painel **Fontes**, na lateral, mostra quais feeds estão funcionando e o erro 
 
 As tags são definidas por termos, sem diferenciar acento. Um termo escrito com alguma letra maiúscula (`IA`, `AI`, `Meta`, `Fed`) casa respeitando a caixa, para não confundir com palavras comuns como "aí" ou "meta". O bloco `combinacoes` cria as tags cruzadas.
 
+### Filtros: `config/filtros.json`
+
+Corta o que não interessa (entretenimento, reality, guias de compra, publicidade). `urlContem` descarta seções inteiras de um site pelo endereço da matéria (ex.: `tecnoblog.net/achados/`), o jeito mais seguro. `termos` casa no título e no resumo com a mesma regra das tags. Evite termos genéricos: `Fazenda` sozinho pegaria o Ministério da Fazenda. O painel Fontes mostra quantas notícias cada fonte teve filtradas. Mudanças valem na próxima coleta, inclusive para o que já estava salvo; favoritos nunca são apagados.
+
 ## Estrutura
 
 ```
@@ -79,11 +83,12 @@ src/
   server.js      API, SSE (ao vivo), agendamento da edição
   fetcher.js     coleta dos feeds, normalização e deduplicação
   tagger.js      classificação por tags
+  filtro.js      descarte de entretenimento e publicidade (config/filtros.json)
   translator.js  tradução via LibreTranslate
   article.js     extração do texto completo (Mozilla Readability)
   store.js       armazenamento em JSON no volume /app/data
 public/          interface (HTML/CSS/JS puros, sem build) + PWA
-config/          fontes.json e tags.json
+config/          fontes.json, tags.json e filtros.json
 test/            testes (npm test)
 ```
 
