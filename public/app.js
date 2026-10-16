@@ -2,6 +2,8 @@
    Feira de Notícias Mundiais — front-end (JS puro, sem build)
    ========================================================================= */
 
+import { activeId, highlight, initPlayer, onPlayerChange, play, playingId, ttsAvailable } from './leitor.js';
+
 const AREAS = [
   { id: 'tecnologia', nome: 'Tecnologia & IA', sigla: 'TEC' },
   { id: 'geral', nome: 'Geral & Política', sigla: 'GER' },
@@ -93,6 +95,7 @@ const ICON = {
   read: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 15 6-6 6 6"/></svg>',
   ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  speak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   lang: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 4-3 8-6 9M13 21l4-9 4 9M14.5 18h5"/></svg>',
 };
 
@@ -200,15 +203,16 @@ function readerHtml(it, uid, key) {
   const blocks =
     lang !== 'pt' ? art.blocks : art.blocksPt || [...partial, ...art.blocks.slice(partial.length)];
   const body = blocks
-    .map((b) =>
-      b.type === 'h'
-        ? `<h4>${esc(b.text)}</h4>`
+    .map((b, k) => {
+      const tts = `data-tts="art|${key}|${it.id}|${k}"`;
+      return b.type === 'h'
+        ? `<h4 ${tts}>${esc(b.text)}</h4>`
         : b.type === 'quote'
-          ? `<blockquote>${esc(b.text)}</blockquote>`
+          ? `<blockquote ${tts}>${esc(b.text)}</blockquote>`
           : b.type === 'li'
-            ? `<li>${esc(b.text)}</li>`
-            : `<p>${esc(b.text)}</p>`,
-    )
+            ? `<li ${tts}>${esc(b.text)}</li>`
+            : `<p ${tts}>${esc(b.text)}</p>`;
+    })
     .join('');
   const meta = [art.byline, art.siteName, `${art.words} palavras`].filter(Boolean).map(esc).join(' · ');
   const translateBtn = isForeign(it)
@@ -222,7 +226,74 @@ function readerHtml(it, uid, key) {
       ? `<div class="notice">Não deu para traduzir agora (${esc(art.translateError)}). Mostrando o original.</div>`
       : `<div class="notice">Traduzindo a matéria… ${partial.length} de ${art.blocks.length} trechos prontos; o resto aparece no original até chegar.</div>`;
   }
-  return `<div class="reader">${head(`<span>${meta}</span>${translateBtn}`)}${notice}<div class="reader-body">${body || '<p><em>Sem texto extraído.</em></p>'}</div></div>`;
+  const listenBtn = listenButton(`art|${key}|${it.id}`, 'listen-article', 'Ouvir a matéria');
+  return `<div class="reader">${head(`<span>${meta}</span>${listenBtn}${translateBtn}`)}${notice}<div class="reader-body">${body || '<p><em>Sem texto extraído.</em></p>'}</div></div>`;
+}
+
+/* --------------------------- leitor em voz alta --------------------------- */
+
+function listenButton(sourceId, act, title) {
+  if (!ttsAvailable) return '';
+  const on = playingId() === sourceId;
+  return `<button class="btn small" data-act="${act}" data-listen="${sourceId}" aria-pressed="${on}" title="${title}">${ICON.speak}<span class="lbl">${on ? 'Pausar' : 'Ouvir'}</span></button>`;
+}
+
+function syncListenButtons() {
+  const on = playingId();
+  for (const b of document.querySelectorAll('[data-listen]')) {
+    const pressed = b.dataset.listen === on;
+    b.setAttribute('aria-pressed', String(pressed));
+    b.querySelector('.lbl').textContent = pressed ? 'Pausar' : activeId() === b.dataset.listen ? 'Continuar' : 'Ouvir';
+  }
+}
+
+const textLang = (it, translated) => (translated || !isForeign(it) ? 'pt' : it.idioma);
+
+/** Lê a matéria aberta no idioma que está na tela (trechos já traduzidos saem em português). */
+function listenArticle(id, key) {
+  const it = findItem(id);
+  if (!it || !state.articles.get(id)?.blocks) return;
+  play({
+    id: `art|${key}|${id}`,
+    title: displayTitle(it, readerLang(it, key)),
+    get count() {
+      return 1 + (state.articles.get(id)?.blocks?.length || 0);
+    },
+    get(k) {
+      const art = state.articles.get(id);
+      const lang = readerLang(it, key);
+      if (k === 0) {
+        const tr = lang === 'pt' && isForeign(it) && it.titlePt;
+        return { text: tr || it.title, lang: textLang(it, tr), mark: `art|${key}|${id}|t` };
+      }
+      const i = k - 1;
+      const tr = lang === 'pt' && isForeign(it) && (art.blocksPt?.[i] || art.blocksPtPartial?.[i]);
+      return { text: (tr || art.blocks[i]).text, lang: textLang(it, tr), mark: `art|${key}|${id}|${i}` };
+    },
+  });
+}
+
+/** Lê as manchetes (título + resumo) de uma seção, na ordem da tela. */
+function listenSection(key) {
+  const sec = sectionLists().find((s) => s.key === key);
+  if (!sec?.list.length) return;
+  const list = sec.list;
+  play({
+    id: `sec|${key}`,
+    title: `${sec.title} · ${sec.uidPrefix}`,
+    count: list.length,
+    get(k) {
+      const it = list[k];
+      const lang = sectionLang(key);
+      const tr = lang === 'pt' && isForeign(it) && it.titlePt;
+      const summary = displaySummary(it, tr ? 'pt' : 'orig');
+      return {
+        text: `${tr || it.title}. ${summary || ''}`,
+        lang: textLang(it, tr),
+        mark: `sec|${key}|${it.id}`,
+      };
+    },
+  });
 }
 
 function cardHtml(it, uid, key) {
@@ -234,10 +305,10 @@ function cardHtml(it, uid, key) {
   const summary = displaySummary(it, lang);
   const langTitle = translated ? 'Traduzido automaticamente' : lang === 'pt' ? 'Tradução pendente' : 'Texto original';
   return `
-  <article class="card ${state.newIds.has(it.id) ? 'is-new' : ''}" id="card-${it.id}" data-id="${it.id}">
+  <article class="card ${state.newIds.has(it.id) ? 'is-new' : ''}" id="card-${it.id}" data-id="${it.id}" data-tts="sec|${key}|${it.id}">
     <div class="card-top">${tagHtml(it)}<span class="uid">${uid}</span></div>
     <div class="card-main">
-      <h3 class="card-title"><button data-act="toggle" aria-expanded="${expanded}">${esc(displayTitle(it, lang))}</button></h3>
+      <h3 class="card-title" data-tts="art|${key}|${it.id}|t"><button data-act="toggle" aria-expanded="${expanded}">${esc(displayTitle(it, lang))}</button></h3>
       ${summary ? `<p class="card-summary">${esc(summary)}</p>` : ''}
       <div class="card-meta">
         <span class="src">${esc(it.source)}</span><span>·</span><time datetime="${it.publishedAt}" title="${new Date(it.publishedAt).toLocaleString('pt-BR')}">${timeAgo(it.publishedAt)}</time>
@@ -271,6 +342,7 @@ function sectionHtml({ key, area, title, list, uidPrefix, emptyMsg }) {
       <h2>${esc(title)}</h2>
       <span class="count">${list.length} ${list.length === 1 ? 'notícia' : 'notícias'}</span>
       <span class="uid">${uidPrefix}</span>
+      ${list.length ? listenButton(`sec|${key}`, 'listen-section', 'Ouvir as manchetes desta seção') : ''}
       ${langBtn}
     </header>
     ${shown.length ? shown.map((it, i) => cardHtml(it, `${uidPrefix}-${pad(i + 1)}`, key)).join('') : `<div class="empty">${emptyMsg}</div>`}
@@ -305,6 +377,7 @@ function sectionLists() {
 
 function renderSections() {
   $('#sections').innerHTML = sectionLists().map(sectionHtml).join('');
+  highlight();
 }
 
 function renderLive() {
@@ -505,6 +578,7 @@ function rerenderCard(id) {
     tpl.innerHTML = cardHtml(it, uid, key).trim();
     el.replaceWith(tpl.content.firstChild);
   }
+  highlight();
 }
 
 function goToItem(id) {
@@ -619,6 +693,10 @@ function bind() {
         return toggleFav(id);
       case 'lang':
         return toggleSectionLang(btn.dataset.key);
+      case 'listen-article':
+        return listenArticle(id, key);
+      case 'listen-section':
+        return listenSection(key);
       case 'translate-article':
         return toggleArticleLang(id, key);
       case 'more':
@@ -717,6 +795,8 @@ function bind() {
 
 async function init() {
   bind();
+  initPlayer();
+  onPlayerChange(syncListenButtons);
   try {
     const [tags] = await Promise.all([api('/api/tags'), loadFeed(), loadFavorites(), loadSources()]);
     state.tags = tags;

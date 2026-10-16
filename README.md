@@ -9,6 +9,7 @@ Painel pessoal de notícias que roda na sua máquina como PWA. Ele junta veícul
 - **Atualizar:** botão para buscar em todas as fontes na hora.
 - **Tags e filtros:** busca por texto, período, fonte e tags. Há tags combinadas, como *Tech × Geopolítica*, *IA × Política* e *IA × Mercado*. Notícias com tag combinada aparecem nas duas seções.
 - **Ler matéria:** expande o card e mostra o texto completo em modo leitura.
+- **Ouvir:** leitura em voz alta com as vozes do navegador. O botão no cabeçalho da seção lê as manchetes com resumo; o botão no leitor lê a matéria inteira. A barra PLAYER, no rodapé, tem pausar, voltar e avançar trecho, velocidade de 0,75× a 3× e escolha de voz por idioma. Cada texto sai na voz do idioma em que está na tela. Atalhos: Alt+P pausa ou continua; Alt+← e Alt+→ pulam trecho. No Chrome, as vozes "Google" são online: o texto lido passa pelos servidores do Google.
 - **Tradutor:** seções com notícias em outro idioma têm o botão *Tradutor* no cabeçalho. Ligado (padrão), títulos, resumos e matérias aparecem em português; desligado, no idioma original. A escolha fica salva por seção. A matéria é traduzida aos poucos: os primeiros trechos chegam em poucos segundos e o resto aparece no original até ficar pronto.
 - **Favoritos:** ficam salvos no servidor junto com o texto da matéria e nunca expiram.
 - **IDs visíveis** (`NAC-TEC-03`, `LIVE`, `FILTROS`…): servem para apontar exatamente onde mudar algo. O botão **IDs** esconde ou mostra.
@@ -88,7 +89,7 @@ src/
   translator.js  tradução via LibreTranslate
   article.js     extração do texto completo (Mozilla Readability)
   store.js       armazenamento em JSON no volume /app/data
-public/          interface (HTML/CSS/JS puros, sem build) + PWA
+public/          interface (HTML/CSS/JS puros, sem build) + PWA; leitor.js = voz
 config/          fontes.json, tags.json e filtros.json
 test/            testes (npm test)
 ```
