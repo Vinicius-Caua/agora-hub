@@ -49,7 +49,7 @@ Uma "feira" é uma área do hub, com seu próprio conteúdo e subgrupos na barra
 - Detalhes no README.md.
 
 ## Estado em 22/10/2026
-- Rodando no Docker com feeds reais: 41 fontes ok, PWA instalado e fixado na dock do Ubuntu. Repositório público em https://github.com/Vinicius-Caua/agora-hub, em `~/Documentos/Programacao/Frontend/agora-hub` (commits com `vinipg1@hotmail.com`, configurado só neste repo).
+- Rodando no Docker com feeds reais: 41 fontes ok, PWA instalado e fixado na dock do Ubuntu. Repositório privado em https://github.com/Vinicius-Caua/agora-hub, em `~/Documentos/Programacao/Frontend/agora-hub` (commits com `vinipg1@hotmail.com`, configurado só neste repo).
 - Containers: `agora-app` (hub), `agora-tradutor`, `agora-voz`; serviços do compose: `app` (hub), `translate` (LibreTranslate) e `voz` (Piper, leitor em voz alta).
 - Hub Ágora v0.2 (22/10/2026): lateral com feiras, rotas por endereço, gaveta na tela estreita, Feira de Estudos em breve e renomeação do projeto. Os volumes mantêm os nomes antigos (`feira-de-noticias-dashboard_*`) para não perder dados.
 - Feito desde a v0.1:
