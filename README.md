@@ -1,9 +1,9 @@
 # Ágora
 
-Hub pessoal que roda na sua máquina como PWA. Ele reúne "feiras": áreas independentes, cada uma com seu conteúdo, escolhidas na barra lateral (vira gaveta em tela estreita). O endereço acompanha a feira aberta (`#/noticias/global`, `#/estudos`), então voltar, avançar e F5 funcionam.
+Hub pessoal que roda na sua máquina como PWA. Ele reúne "feiras": áreas independentes, cada uma com seu conteúdo, escolhidas na barra lateral (vira gaveta em tela estreita). O endereço acompanha a feira aberta (`#/noticias/global`, `#/estudos/radar`), então voltar, avançar e F5 funcionam.
 
 - **Feira de Notícias:** o painel de notícias, descrito abaixo.
-- **Feira de Estudos:** em breve.
+- **Feira de Estudos:** o Radar do que está quente em tecnologia e a Biblioteca de documentação offline, descritos abaixo.
 
 ## Feira de Notícias
 
@@ -23,9 +23,37 @@ Painel pessoal de notícias. Ele junta veículos oficiais nacionais e globais, s
 - **Cotações:** carrossel COTACOES no topo, rodando sem parar (pausa com o mouse em cima), com Ibovespa, dólar, euro, S&P 500, Nasdaq, bitcoin e ações (Petrobras, Vale, Nvidia, Microsoft, Alphabet), com a variação do dia em verde ou vermelho. Atualiza a cada ciclo do "Ao vivo" e no botão Atualizar. Passe o mouse para ver o fechamento anterior e o horário.
 - **IDs visíveis** (`NAC-TEC-03`, `LIVE`, `FILTROS`…): servem para apontar exatamente onde mudar algo. O botão **IDs** esconde ou mostra.
 
+## Feira de Estudos
+
+Pensada para estudar no tempo ocioso: funciona como uma newsletter que vira biblioteca. Tem dois subgrupos na lateral, **Radar** e **Biblioteca** (o endereço antigo `#/estudos/em-alta` cai no Radar). A Feira de Estudos tem coleta, dados e IDs próprios (`EST-…`) e não se mistura com as notícias.
+
+### Radar
+
+O que está quente em tecnologia, de **163 fontes** (documentação oficial, blogs de engenharia, comunidade, IA e Claude, Azure, governo e segurança, padrões e pesquisa, vídeo, português e ferramentas).
+
+- **Ritmo por fonte:** cada fonte tem o seu intervalo (60 min por padrão, 120 no Reddit, mais espaçado nas de documentação, arXiv e Stack Overflow). Uma fonte lenta ou fora do ar não trava as outras, e ao reiniciar só as que estão vencidas são coletadas. O botão **Atualizar** força todas, menos o Reddit buscado há menos de 30 min e quem ainda está limitado pelo site.
+- **Para você / Mais recentes:** *Para você* ordena pela relevância calculada a partir do seu perfil (`config/perfil.json`), do peso da fonte e de quantas fontes contam a mesma história; a nota perde metade a cada 3 dias. *Mais recentes* ordena por data.
+- **Mesma história, um card:** itens de fontes diferentes sobre o mesmo assunto viram um card só, com "também em…".
+- **Estudar isto:** pede uma lição ao Claude. Os pedidos entram numa fila (uma lição por vez), a tela mostra a posição, e a fila sobrevive a reinício. A lição pronta fica guardada, e a do mesmo assunto vale para todas as fontes da história. Quando a Biblioteca tem a documentação da tecnologia, a lição recebe até 3 trechos dela e cita a página.
+- **Usar no trampo:** guarda o item com uma nota sua (e o projeto, se quiser). Os itens guardados aparecem na Biblioteca e nunca expiram.
+- **Claude como curador:** depois de cada coleta, resume em 3 linhas, em português, os melhores itens sem resumo e dá uma nota de relevância, que entra na ordem do *Para você*. Veja "Claude no hub".
+- **Fontes:** o painel mostra quantas fontes estão ok e o erro das que falharam.
+
+### Biblioteca
+
+Conhecimento de referência dentro da Ágora, com busca única.
+
+- **Busca única:** uma caixa que procura ao mesmo tempo na documentação, no Radar, nas lições e nas notícias (SQLite FTS5, local). Dá para filtrar por tipo.
+- **Documentação offline:** documentações completas da [DevDocs](https://devdocs.io), baixadas para a sua máquina, com versões (por exemplo Laravel 5.6 e a mais nova). O gerenciador lista o catálogo e permite baixar e remover (com filtro e progresso do download).
+- **Leitor:** abre a página da documentação dentro da Ágora, e os links internos navegam no próprio leitor.
+- **Guardados:** os itens do Radar marcados com *Usar no trampo*, com a sua nota.
+- **Fontes:** o catálogo que alimenta o Radar e as fontes sugeridas pelo Claude, que você aprova ou recusa.
+
+Detalhes de documentações, dados e variáveis estão em "Biblioteca" mais abaixo.
+
 ## Subir
 
-O repositório é https://github.com/Vinicius-Caua/agora-hub (`~/Documentos/Programacao/Frontend/agora-hub`). Os containers são `agora-app`, `agora-tradutor` e `agora-voz`; os volumes mantêm os nomes antigos (`feira-de-noticias-dashboard_*`), então os dados de antes continuam valendo.
+O repositório é https://github.com/Vinicius-Caua/agora-hub (`~/Documentos/Programacao/Frontend/agora-hub`). Os containers são `agora-app`, `agora-tradutor`, `agora-voz` e `agora-ia`; os volumes mantêm os nomes antigos (`feira-de-noticias-dashboard_*`), então os dados de antes continuam valendo.
 
 > No `up`, o Compose avisa `volume … already exists but was created for project "feira-de-noticias-dashboard"`. É esperado e inofensivo: os volumes mantêm o nome antigo de propósito, para os dados sobreviverem à troca de nome.
 
@@ -70,6 +98,13 @@ Tudo tem valor padrão. Para mudar, copie `.env.example` para `.env` e edite.
 | `VOZ_URL` | `http://voz:5000` | Voz local (Piper) do leitor em voz alta. Deixe vazio para usar só as vozes do navegador |
 | `COTACOES_URL` | `https://query1.finance.yahoo.com` | Fonte das cotações (Yahoo Finance, sem chave). Deixe vazio para esconder a faixa |
 | `COTACOES_CACHE_MIN` | `2` | Por quantos minutos reaproveitar as cotações antes de consultar de novo |
+| `CLAUDE_CODE_OAUTH_TOKEN` | vazio | Token da sua assinatura do Claude, gerado por `claude setup-token`. Sem ele, o Claude fica desligado e o resto funciona |
+| `IA_URL` | `http://ia:5000` | Container `ia` (Claude). Deixe vazio para desligar lições, curadoria e descoberta de fontes |
+| `IA_CURADORIA` | `1` | `0` (ou vazio) desliga só a curadoria automática do Radar, para poupar a cota. Lições e "Procurar fontes novas" continuam |
+| `ESTUDOS_RETENTION_DAYS` | `14` | Dias de itens do Radar guardados |
+| `BIBLIOTECA_PRESELECAO` | veja "Biblioteca" | Documentações baixadas sozinhas na subida, separadas por vírgula. Vazio desliga o download automático |
+| `DEVDOCS_URL` | `https://devdocs.io` | Catálogo da DevDocs |
+| `DEVDOCS_DOCS_URL` | `https://documents.devdocs.io` | Onde ficam os arquivos de cada documentação |
 
 ### Fontes: `config/fontes.json`
 
@@ -107,9 +142,66 @@ Cada ativo usa o símbolo do Yahoo Finance (o mesmo da URL em finance.yahoo.com)
 - `casas`: casas decimais (padrão 2); `"ativo": false` esconde sem apagar
 - Símbolo errado aparece com `—` e o erro no tooltip. Vale na próxima consulta, sem reiniciar.
 
+### Fontes do Radar: `config/estudos-fontes.json`
+
+O Radar tem catálogo próprio (as notícias usam `config/fontes.json`). O arquivo é relido a cada volta do relógio, sem reiniciar. Exemplo:
+
+```json
+{ "id": "php-net", "nome": "php.net", "familia": "docs-oficiais", "tema": "php", "tipo": "rss", "idioma": "en", "url": "https://www.php.net/feed.atom", "intervalMin": 360 }
+```
+
+- `tipo`: `rss` (padrão; feed RSS ou Atom, inclusive canais do YouTube), `stackexchange` (API do Stack Exchange, perguntas mais votadas por tag) ou `cisa-kev` (catálogo de vulnerabilidades exploradas da CISA, em JSON)
+- `tema`: `php`, `arquitetura`, `ia`, `azure`, `seguranca`, `web`, `dados`, `devops`, `carreira` ou `geral`; é o que casa com os pesos de `temas` no perfil
+- `familia`: `docs-oficiais`, `engenharia`, `comunidade`, `ia`, `azure`, `gov-seguranca`, `padroes-pesquisa`, `video`, `pt-br` ou `ferramentas`
+- `intervalMin`: minutos entre uma coleta e outra da fonte (padrão 60; 120 no Reddit)
+- `peso`: soma (ou subtrai, se negativo) pontos na relevância de tudo o que vem dessa fonte
+- `alternativas`: endereços de reserva, tentados na ordem se o principal falhar (com o mesmo `tipo`)
+- `idioma`: `en` ou `pt`; `"ativo": false` desliga a fonte sem apagar
+
+O Reddit precisa de `www.reddit.com` (o `old.reddit.com` manda para o login) e o Stack Overflow só funciona pela API (`tipo: stackexchange`), porque o RSS dele responde 403.
+
+As fontes que você aprova a partir das sugestões do Claude ficam em `data/estudos/fontes-extras.json`, no volume de dados, porque `config/` entra no container somente leitura. O Radar junta as duas listas; se um `id` repetir, vale o do `config/`.
+
+### Perfil do Radar: `config/perfil.json`
+
+Ordena o *Para você*. Relido a cada pedido do Radar, sem reiniciar. `temas` dá o peso de cada tema e `palavras` dá pontos para cada palavra ou expressão que aparece no título ou no resumo (palavra inteira; cada uma conta uma vez). Valor 0 neutraliza e negativo faz o item descer.
+
+A regra da caixa nos termos: escreva em **minúsculas** para casar com qualquer caixa e sem diferenciar acento (`laravel` casa Laravel e LARAVEL). Um termo com alguma **maiúscula** (`IA`, `Claude`, `Node`, `SOLID`) só casa com essa grafia, o que serve quando a minúscula seria ambígua (`ia` é uma palavra comum em português). Não escreva o mesmo termo nas duas grafias, senão ele conta duas vezes. Plural é outra palavra: liste os dois (`llm`, `llms`).
+
+### Claude no hub
+
+O Claude é **opcional** e usa a sua assinatura, não a API. Ele roda no container `ia` (`agora-ia`), que só tem as ferramentas de busca na web e não recebe `ANTHROPIC_API_KEY`. Para ligar:
+
+1. No seu terminal, fora do Docker, rode uma vez `claude setup-token`.
+2. Cole o token em `CLAUDE_CODE_OAUTH_TOKEN` no `.env` (ele já está no `.gitignore`; nunca faça commit dele).
+3. Rode `docker compose up -d ia app`.
+
+Com ele, o hub faz três coisas:
+
+- **Lições** ("Estudar isto"), em fila, uma por vez.
+- **Curadoria:** resumo em 3 linhas e nota para os melhores itens novos do Radar, em lotes, depois de cada coleta.
+- **Descoberta de fontes:** toda semana procura feeds novos nos temas do catálogo; o app confere se cada um lê pelo menos um item e só então propõe. Na Biblioteca, em *Fontes*, você aprova com um clique (a fonte vai para `data/estudos/fontes-extras.json`) ou recusa (não volta a ser sugerida). O botão *Procurar fontes novas* busca na hora.
+
+Tudo isso gasta a cota da sua assinatura. Para poupar, use `IA_CURADORIA=0`: desliga só a curadoria automática, e lições e descoberta continuam. `IA_URL=` vazio desliga tudo. **Sem o token, o Radar, a Biblioteca, a busca e os guardados funcionam normalmente**; só os botões do Claude ficam apagados, com a explicação de como ligar.
+
+### Biblioteca
+
+Na primeira subida, em segundo plano e uma por vez, o hub baixa estas documentações da DevDocs: `php`, `laravel~5.6`, a versão mais nova de `laravel`, `javascript`, `node`, `http`, `git`, `docker`, `postgresql`, `mysql` (se existir na DevDocs), `typescript`, `bash`, `nginx` e `redis`. As que já estão prontas são puladas. Para mudar a lista, use `BIBLIOTECA_PRESELECAO` (separada por vírgula, no formato da DevDocs, como `laravel~5.6`); vazia, desliga o download automático. As outras documentações ficam no gerenciador da Biblioteca.
+
+Os dados ficam no volume, em `data/biblioteca/`:
+
+```
+data/biblioteca/
+  docs/<slug>/     db.json e index.json de cada documentação baixada
+  indice.db        índice SQLite (FTS5) da busca única: documentação, Radar, lições e notícias
+data/estudos/      itens do Radar, fila.json, guardados.json, licoes/, fontes-extras.json e fontes-sugeridas.json
+```
+
+Para tirar uma documentação, use *Remover* no gerenciador. O HTML das páginas é limpo no servidor antes de aparecer no leitor.
+
 ## Feiras
 
-Cada feira é uma entrada em `public/js/state/feiras.js`; rota (`#/<feira>/<subgrupo>`, ex.: `#/noticias/global`, `#/estudos`), lateral e container saem desse registro. Para criar outra: registrar a entrada (com `uid`, o ID visível) e escrever a view dela em `public/js/components/`. Os detalhes estão no CLAUDE.md, seção "Feiras".
+Cada feira é uma entrada em `public/js/state/feiras.js`; rota (`#/<feira>/<subgrupo>`, ex.: `#/noticias/global`, `#/estudos/radar`), lateral e container saem desse registro. Para criar outra: registrar a entrada (com `uid`, o ID visível) e escrever a view dela em `public/js/components/`. Os detalhes estão no CLAUDE.md, seção "Feiras".
 
 ## Estrutura
 
@@ -117,10 +209,13 @@ Backend em camadas (as de dentro não conhecem as de fora):
 
 ```
 src/
-  domain/          regras puras, sem I/O: notícia, link, texto, tags, filtro, matéria, edição
+  domain/          regras puras, sem I/O: notícia, link, texto, tags, filtro, matéria, edição, relevância, agrupamento, ritmo por fonte
   application/     casos de uso com dependências injetadas: coletar, limpar, traduzir
-                   manchetes e matéria, ler matéria, favoritos, lidas, cotações, feed, redação (orquestra tudo)
-  infrastructure/  mundo externo: RSS, Readability, LibreTranslate, Piper, Yahoo Finance, arquivos JSON, config
+                   manchetes e matéria, ler matéria, favoritos, lidas, cotações, feed, redação (orquestra tudo);
+                   Feira de Estudos: Radar, relógio por fonte, fila de lições, guardados, curador,
+                   descoberta de fontes, Biblioteca e índice de busca
+  infrastructure/  mundo externo: RSS, Stack Exchange, CISA, Readability, LibreTranslate, Piper, Yahoo Finance,
+                   container `ia` (Claude), DevDocs, índice SQLite FTS5, limpeza do HTML da doc, arquivos JSON, config
   interface/       HTTP (rotas Express finas, tempo real por SSE) e relógios (edição, ao vivo)
   shared/          utilitários genéricos (pool de concorrência, hora no fuso)
   server.js        composição: cria as peças e liga umas nas outras
@@ -133,15 +228,18 @@ public/js/
   main.js          liga os eventos da tela aos hooks e inicia
   state/feiras.js  registro das feiras (lateral); state/routes.js: rotas por hash, puras
   hooks/useRouter.js  aplica a rota: lateral, voltar/avançar e F5
-  components/      pedaços de tela (Card, Reader, Section, LiveList…): recebem dados, devolvem HTML
-  hooks/           ações e efeitos (useArticle, useFilters, useLive…): mudam o estado e redesenham
+  components/      pedaços de tela (Card, Reader, Section, LiveList…): recebem dados, devolvem HTML;
+                   StudiesHot (Radar), Lesson e Library (Biblioteca)
+  hooks/           ações e efeitos (useArticle, useFilters, useLive, useEstudos, useLibrary…): mudam o estado e redesenham
   state/           estado único, seletores puros e idioma por seção
   views/render.js  desenha o estado na tela
   services/        API e canal ao vivo
   player/          leitor em voz alta (motores Piper e navegador, vozes, frases, barra)
   core/ lib/       DOM, HTML, formatação, preferências e busca
 voz/               container da voz local (Piper + servidor HTTP em Python)
-config/            fontes.json, tags.json, filtros.json e cotacoes.json
+ia/                container do Claude (Claude Code em modo não interativo atrás de um HTTP mínimo)
+config/            fontes.json, tags.json, filtros.json, cotacoes.json, estudos-fontes.json e perfil.json
+data/              (volume, fora do git) notícias, favoritos, estudos/ e biblioteca/
 ```
 
 ## Testes
@@ -176,5 +274,6 @@ O projeto segue o padrão `prefixo: descrição`:
 
 ## Próximos passos (ideias)
 
-- Camada opcional de IA (Claude API com chave própria), para resumos melhores, tradução de mais qualidade e um "radar" de notícias quentes que agrupe a mesma história vista em várias fontes
+- Camada opcional de IA também nas notícias (resumos melhores e tradução de mais qualidade)
 - Notificações do sistema para notícias quentes
+- Feira de Estudos: revisão e cartões, trilhas e simulados, laboratório e leitura dos projetos do trabalho
