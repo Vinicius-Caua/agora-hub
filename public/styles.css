@@ -360,6 +360,17 @@ body.has-player .toasts { bottom: 90px; }
 /* Gaveta: abaixo disso três colunas apertariam os cards (< ~560 px). */
 @media (max-width: 1180px) {
   #btn-menu { display: inline-flex; }
+  /* O ☰ fica sempre à mão: o topo gruda na tela (abaixo do fundo e da gaveta, acima do conteúdo). */
+  :root { --topbar-h: 80px; } /* altura do topo fixo (uma linha + data) */
+  .topbar { position: sticky; top: 0; z-index: 25; }
+  /* Topo baixo: ☰, título e botões numa linha; a linha de data embaixo, na largura toda. */
+  .topbar .wrap { align-items: center; row-gap: 0; padding-top: 8px; padding-bottom: 8px; }
+  .topbar .brand { display: contents; }
+  .topbar h1 { margin-right: auto; }
+  .topbar .actions { flex-wrap: nowrap; }
+  .topbar .dateline { order: 1; flex: 1 0 100%; margin-top: 4px; font-size: 12.5px; }
+  html { scroll-padding-top: var(--topbar-h); } /* "ir até a notícia" não para embaixo do topo */
+  .aside { top: calc(var(--topbar-h) + 16px); max-height: calc(100vh - var(--topbar-h) - 32px); }
   .hub { grid-template-columns: minmax(0, 1fr); }
   .lateral {
     position: fixed; top: 0; bottom: 0; left: 0; width: min(280px, 85vw); z-index: 40;
@@ -385,5 +396,7 @@ body.has-player .toasts { bottom: 90px; }
   .thumb { width: 84px; height: 64px; }
   .card { padding: 14px; }
   .card-title { font-size: 17px; }
-  .btn .lbl { display: none; }
+  .btn .lbl, .conn > span { display: none; } /* só ícones: o topo fixo cabe numa linha */
+  .topbar .wrap, .actions { column-gap: 6px; }
+  :root { --topbar-h: 104px; } /* a data quebra em duas linhas */
 }

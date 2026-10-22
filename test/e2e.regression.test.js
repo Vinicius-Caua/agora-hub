@@ -536,4 +536,26 @@ describe('interface', { skip }, () => {
       await page.fechar();
     }
   });
+
+  test('tela estreita: ☰ continua no topo da tela depois de rolar', async () => {
+    const page = await abrir({ viewport: { width: 900, height: 900 } });
+    try {
+      await settled(page);
+      await page.$eval('#sections', (e) => (e.style.minHeight = '5000px'));
+      await page.evaluate(() => scrollTo(0, 2000));
+      await page.waitForFunction(() => scrollY === 2000);
+      const naTela = await page.$eval('#btn-menu', (b) => {
+        const r = b.getBoundingClientRect();
+        const alvo = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.top >= 0 && r.bottom <= innerHeight && b.contains(alvo);
+      });
+      assert.equal(naTela, true, '☰ visível e sem nada por cima');
+      await page.click('#btn-menu');
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right > 100);
+      assert.equal(await page.$eval('#btn-menu', (e) => e.getAttribute('aria-expanded')), 'true');
+      assert.equal(await page.evaluate(() => scrollY), 2000, 'abrir a gaveta não rola a página');
+    } finally {
+      await page.fechar();
+    }
+  });
 });
