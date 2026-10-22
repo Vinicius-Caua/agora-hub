@@ -9,6 +9,7 @@ import { createPruneNews } from '../../src/application/prune-news.js';
 import { createReads } from '../../src/application/reads.js';
 import { createTranslateArticle } from '../../src/application/translate-article.js';
 import { createTranslateHeadlines } from '../../src/application/translate-headlines.js';
+import { createConfigFiles } from '../../src/infrastructure/config/config-files.js';
 import { createStudies } from '../../src/application/studies.js';
 import { createStudyScheduler } from '../../src/application/study-scheduler.js';
 import { createCisaKevReader } from '../../src/infrastructure/feeds/cisa-kev-reader.js';
@@ -444,5 +445,36 @@ describe('Radar: Atualizar durante uma coleta em andamento', () => {
     release2();
     await Promise.all([tick, forced]);
     assert.equal(studies.meta().fetching, false);
+  });
+});
+
+describe('perfil.json inválido', () => {
+  test('readPerfil volta {} e avisa uma vez só; arruma o arquivo e volta a valer', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-')), 'perfil.json');
+    const logs = [];
+    const { readPerfil } = createConfigFiles({ perfilFile: file, log: (m) => logs.push(m) });
+    assert.deepEqual(readPerfil(), {}, 'arquivo ausente');
+    fs.writeFileSync(file, '{ quebrado');
+    assert.deepEqual(readPerfil(), {});
+    assert.deepEqual(readPerfil(), {});
+    assert.equal(logs.length, 1, 'avisa uma vez');
+    fs.writeFileSync(file, JSON.stringify({ temas: { php: 1 } }));
+    assert.deepEqual(readPerfil(), { temas: { php: 1 } });
+  });
+
+  test('o feed segue ordenado por data e grupo com perfil inválido', () => {
+    const items = [
+      { id: 'a', sourceId: 'x', source: 'X', title: 'um titulo qualquer aqui', summary: '', link: 'https://x/a', area: 'php', publishedAt: new Date(Date.now() - 3600000).toISOString() },
+      { id: 'b', sourceId: 'y', source: 'Y', title: 'outro assunto totalmente diferente', summary: '', link: 'https://y/b', area: 'php', publishedAt: new Date().toISOString() },
+    ];
+    const repo = { all: () => items, meta: () => ({}), sourceStatus: () => null, get: () => null };
+    const readPerfil = createConfigFiles({ perfilFile: '/nao/existe/../x', log: () => {} }).readPerfil;
+    const studies = createStudies({ repo, collect: { isRunning: () => false }, retentionDays: 14, readPerfil, log: () => {} });
+    const feed = studies.feed().items;
+    assert.deepEqual(feed.map((i) => i.id), ['b', 'a']);
+    assert.ok(feed.every((i) => i.score === 0 && i.grupoId));
   });
 });

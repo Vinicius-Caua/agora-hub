@@ -411,6 +411,40 @@ describe('interface', { skip }, () => {
     }
   });
 
+  test('Radar: "Para você" ordena pelo score, "Mais recentes" pela data, e a mesma história é um card só com "também em"', async () => {
+    const q = await startPainel({ estudos: true });
+    const ctx = await browser.createBrowserContext();
+    try {
+      await waitFor(
+        async () => {
+          const { body } = await q.api('/api/estudos/feed');
+          return body.meta.fontes.every((f) => f.status) && !body.meta.fetching && body.items.length;
+        },
+        { what: 'a coleta de estudos' },
+      );
+      const page = await ctx.newPage();
+      page.setDefaultTimeout(8000);
+      await page.setViewport(DESKTOP);
+      await page.goto(`${q.url}/#/estudos/radar`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#feira-estudos .est-card');
+      // O card do "Outro Blog" (líder, peso 2) traz o "também em" e é o de drones; o do "Blog Teste" sozinho é o chipmakers.
+      const ordem = () =>
+        page.$$eval('#feira-estudos .est-card', (cards) =>
+          cards.map((c) => (c.querySelector('.est-also') ? 'drones' : c.querySelector('.tag').textContent === 'Blog Teste' ? 'chips' : 'outro')).filter((k) => k !== 'outro'),
+        );
+      assert.deepEqual(await ordem(), ['chips', 'drones'], 'Para você: chipmakers pesa mais no perfil, apesar de mais antigo');
+      const tambem = await page.$eval('#feira-estudos .est-also', (e) => e.textContent);
+      assert.equal(tambem, 'também em: Blog Teste');
+      assert.equal(await page.$$eval('#feira-estudos .est-card .est-also', (e) => e.length), 1, 'a mesma história é um card só');
+      await page.click('#feira-estudos [data-aba="recentes"]');
+      await page.waitForSelector('#feira-estudos [data-aba="recentes"][aria-selected="true"]');
+      assert.deepEqual(await ordem(), ['drones', 'chips'], 'Mais recentes: drones (2 h) antes de chipmakers (4 h)');
+    } finally {
+      await ctx.close();
+      await q.stop();
+    }
+  });
+
   test('Feira de Estudos: Radar e esconde o que é das notícias', async () => {
     const page = await abrir();
     try {

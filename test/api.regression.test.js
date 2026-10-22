@@ -271,7 +271,8 @@ describe('Radar (Feira de Estudos)', () => {
       assert.equal(new Set(drones.map((i) => i.grupoId)).size, 1, 'mesmo grupo');
       assert.equal(drones[0].grupoId, drones.find((i) => i.sourceId === 'teste-est-rss2').id, 'líder: fonte de peso 2');
       const chips = items.find((i) => /chipmakers/i.test(i.title) && i.sourceId === 'teste-est-rss');
-      assert.ok(drones[0].score > chips.score, 'palavra do perfil e grupo pesam');
+      assert.ok(chips.score > drones[0].score, 'palavra de maior peso no perfil vence o grupo');
+      assert.ok(drones.every((d) => d.score > 0));
       assert.ok(items.every((i) => typeof i.score === 'number' && i.grupoId));
     } finally {
       await q.stop();

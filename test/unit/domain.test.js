@@ -281,6 +281,16 @@ describe('Radar: relevância (scoreItem)', () => {
     assert.equal(scoreItem(it, perfil, { ...opts, sourceWeight: 1.5 }), 1.5);
   });
 
+  test('o perfil real casa títulos em minúsculas e não conta duas vezes', () => {
+    const real = readConfig('perfil.json');
+    const at = (title) => scoreItem({ title, summary: '', area: 'x', publishedAt: daysAgo(0) }, real, opts);
+    assert.equal(at('laravel 11 tips'), real.palavras.laravel);
+    assert.equal(at('Azure Functions na prática'), real.palavras.azure);
+    assert.equal(at('php 8.4 chega'), real.palavras.php);
+    assert.equal(at('Novos LLMs e CVEs'), real.palavras.llms + real.palavras.cves);
+    assert.equal(at('uma ia qualquer'), 0, 'IA em maiúsculas é a única grafia');
+  });
+
   test('sem perfil, não quebra', () => {
     assert.equal(scoreItem({ title: 'a', summary: '', area: 'php', publishedAt: daysAgo(0) }, {}, opts), 0);
   });

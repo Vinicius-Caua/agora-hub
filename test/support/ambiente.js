@@ -231,10 +231,10 @@ function writeEstudosFontes(dir, base) {
   return file;
 }
 
-/** Perfil de teste (opção `estudos`): drones e IA importam, chips não. */
+/** Perfil de teste (opção `estudos`): chipmakers (mais antigo) pesa mais que drones (mais novo, em dois veículos). */
 function writePerfil(dir) {
   const file = path.join(dir, 'perfil.json');
-  fs.writeFileSync(file, JSON.stringify({ temas: { arquitetura: 1 }, palavras: { drones: 5 } }));
+  fs.writeFileSync(file, JSON.stringify({ temas: { arquitetura: 1 }, palavras: { chipmakers: 10, drones: 2 } }));
   return file;
 }
 
