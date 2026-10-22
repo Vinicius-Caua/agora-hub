@@ -18,6 +18,8 @@ before(async () => {
     },
     { what: 'a coleta de estudos' },
   );
+  // O curador tem relógio próprio (uma volta logo após a 1ª coleta): espera ela antes de um teste mudar o modo do `ia` falso.
+  await waitFor(async () => (await p.api('/api/estudos/feed')).body.items.some((i) => i.resumo3), { what: 'a curadoria inicial' });
 });
 after(async () => {
   await browser?.close();

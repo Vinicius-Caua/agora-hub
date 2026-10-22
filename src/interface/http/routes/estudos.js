@@ -9,7 +9,7 @@ export function estudosRoutes({ studies, radar, studyLesson, discovery, lessonQu
   // A coleta é lenta (Reddit vai devagar): dispara em segundo plano e o front acompanha pelo feed.
   // Atualizar força todas as fontes, menos o Reddit buscado há menos de 30 min (ritmo por fonte).
   router.post('/estudos/refresh', (_req, res) => {
-    radar.runNow(true);
+    radar.runNow(true).catch((err) => console.log(`[estudos] Atualizar falhou: ${err.message}`));
     res.status(202).json({ started: true, meta: studies.meta() });
   });
 

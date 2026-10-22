@@ -389,6 +389,8 @@ export async function startPainel(options = {}) {
     DEVDOCS_DOCS_URL: `${ext.base}/devdocs-docs`,
     BIBLIOTECA_PRESELECAO: '', // sem download automático nos testes
     IA_URL: options.ia ? `${ext.base}/ia` : '', // `options.ia` liga o `ia` falso (ext.ia); sem ele, lições desligadas
+    IA_CURADORIA_LOTE_MIN: '1', // as fontes falsas trazem poucos itens
+    DESCOBERTA_HOSTS_PERMITIDOS: '127.0.0.1', // as fontes sugeridas pelo `ia` falso moram no servidor falso
     ...options.env,
   };
   fs.mkdirSync(env.DATA_DIR, { recursive: true });

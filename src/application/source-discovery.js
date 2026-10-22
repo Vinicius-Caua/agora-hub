@@ -11,6 +11,28 @@ const oneOf = (v, set, fallback) => (set.includes(v) ? v : fallback);
 const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const isHttp = (u) => /^https?:\/\//i.test(u || '');
 
+const PRIVATE_V4 = [/^0\./, /^10\./, /^127\./, /^169\.254\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./];
+const isIpv6 = (host) => host.startsWith('[');
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * O app vai buscar a URL que o Claude sugeriu: nunca na rede local nem nos outros containers.
+ * Recusa localhost, IP privado/loopback/link-local, IPv6 literal e nome sem ponto (serviço do Docker).
+ */
+export function isPublicHost(url, allowed = []) {
+  const host = hostOf(url);
+  if (allowed.includes(host)) return true;
+  if (!host || !host.includes('.') || isIpv6(host)) return false;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) return false;
+  return !PRIVATE_V4.some((re) => re.test(host));
+}
+
 function readJson(file, fallback) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -24,8 +46,10 @@ function readJson(file, fallback) {
  * (precisa ler pelo menos 1 item) e guarda em fontes-sugeridas.json. Aprovar move para fontes-extras.json
  * (o catálogo do Radar já as junta); recusar remove e lembra a URL para não sugerir de novo.
  * `readSource(fonte)` é o leitor por tipo; `catalog()` as fontes atuais (com as extras).
+ * `allowHosts`: exceções à regra de host público (só os testes usam, com o servidor falso em 127.0.0.1).
+ * `auto` (IA_DESCOBERTA, desligada por padrão): sem ela, só o botão "Procurar fontes novas" chama o Claude.
  */
-export function createSourceDiscovery({ ia, readSource, catalog, dir, now = Date.now, log = console.log }) {
+export function createSourceDiscovery({ ia, readSource, catalog, dir, auto = false, allowHosts = [], now = Date.now, log = console.log }) {
   const sugeridasFile = path.join(dir, 'fontes-sugeridas.json');
   const extrasFile = path.join(dir, 'fontes-extras.json');
   let current = null;
@@ -44,7 +68,7 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, now = Date
   async function validate(raw, known) {
     const url = clip(raw?.url, 500);
     const nome = clip(raw?.nome, 120);
-    if (!nome || !isHttp(url) || known.has(normalizeLink(url))) return null;
+    if (!nome || !isHttp(url) || !isPublicHost(url, allowHosts) || known.has(normalizeLink(url))) return null;
     try {
       const items = await readSource({ url, tipo: 'rss' });
       if (!items?.length) return null;
@@ -86,7 +110,7 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, now = Date
   /** Para o relógio: busca só se a última tentativa foi há mais de 7 dias. */
   async function runIfDue() {
     try {
-      if (!ia.enabled) return false;
+      if (!auto || !ia.enabled) return false;
       const last = Date.parse(load().ultimaBusca || '');
       if (Number.isFinite(last) && now() - last < WEEK) return false;
       await discover();

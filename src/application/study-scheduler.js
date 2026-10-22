@@ -9,7 +9,7 @@ import { isReddit } from '../domain/study-source.js';
 
 const redditLast = (fontes) => [...fontes.filter((f) => !isReddit(f)), ...fontes.filter(isReddit)];
 
-export function createStudyScheduler({ collectSome, fontes, statusOf, now = Date.now, tickMs = 60000 }) {
+export function createStudyScheduler({ collectSome, fontes, statusOf, now = Date.now, tickMs = 60000, log = console.log }) {
   let timer = null;
 
   function pick(force) {
@@ -27,7 +27,9 @@ export function createStudyScheduler({ collectSome, fontes, statusOf, now = Date
 
   return {
     start() {
-      timer ||= setInterval(() => runNow(false), tickMs);
+      // Uma volta que falha (catálogo ilegível, coleta que rejeita) só vai para o log: nunca derruba o processo.
+      const tick = () => Promise.resolve().then(() => runNow(false)).catch((err) => log(`[estudos] relógio do Radar falhou: ${err.message}`));
+      timer ||= setInterval(tick, tickMs);
       return timer;
     },
     runNow,

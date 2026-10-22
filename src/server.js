@@ -119,6 +119,11 @@ const newsroom = createNewsroom({
 
 // Claude é opcional: falha em segundo plano só vai para o log, nunca derruba o app.
 const logBackground = (err) => console.log(`[estudos] tarefa do Claude falhou: ${err?.message || err}`);
+/** Tarefa disparada sem await: erro (até síncrono) só vai para o log; uma rejeição solta derrubaria o processo. */
+const background = (what, work) =>
+  Promise.resolve()
+    .then(work)
+    .catch((err) => console.log(`[${what}] falhou: ${err?.message || err}`));
 const estudosDir = path.join(config.dataDir, 'estudos');
 fs.mkdirSync(estudosDir, { recursive: true });
 const estudosRepo = createNewsRepository(estudosDir);
@@ -144,10 +149,7 @@ const studies = createStudies({
   readSources: readEstudosSources,
   readPerfil: estudosFiles.readPerfil, // relido a cada pedido do feed
   retentionDays: config.estudosRetentionDays,
-  onCollected: (fresh) => {
-    indexContent.radar(fresh);
-    curator.run().catch(logBackground); // sem await: o Claude resume os melhores itens sem resumo em segundo plano
-  },
+  onCollected: (fresh) => indexContent.radar(fresh), // o curador tem relógio próprio (a cada 6 h), não roda a cada coleta
   translator,
   translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias
   collect: createCollectNews({
@@ -165,8 +167,17 @@ const radar = createStudyScheduler({
   statusOf: (id) => estudosRepo.sourceStatus(id),
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
-const curator = createStudyCurator({ items: studies.ranked, repo: estudosRepo, ia, enabled: config.iaCuradoria });
-const discovery = createSourceDiscovery({ ia, readSource: (f) => studyReaders.read(f.url, f), catalog: readEstudosSources, dir: estudosDir });
+const curator = createStudyCurator({
+  items: studies.ranked,
+  repo: estudosRepo,
+  ia,
+  enabled: config.iaCuradoria,
+  maxPerDay: config.iaCuradoriaMaxDia,
+  minBatch: config.iaCuradoriaLoteMin,
+  bootDelayMs: 5000,
+  stateFile: path.join(estudosDir, 'curadoria.json'), // cooldown e contador do dia sobrevivem ao reinício
+});
+const discovery = createSourceDiscovery({ ia, readSource: (f) => studyReaders.read(f.url, f), catalog: readEstudosSources, dir: estudosDir, auto: config.iaDescoberta, allowHosts: config.descobertaHostsPermitidos });
 // A lição recebe até 3 trechos da documentação local (Biblioteca) para citar as versões do Vinicius.
 const docExcerpts = createDocExcerpts({ search: library.search });
 const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find, docs: docExcerpts, onSaved: indexContent.licao });
@@ -207,23 +218,25 @@ const app = createHttpApp({
 
 app.listen(config.port, () => {
   console.log(`Ágora rodando em http://localhost:${config.port}`);
-  pruneNews();
-  setTimeout(() => newsroom.refresh('início'), 1000);
-  setTimeout(() => radar.runNow(), 3000); // só as fontes devidas: o ritmo sobrevive ao reinício
+  background('limpeza', () => pruneNews());
+  setTimeout(() => background('coleta:início', () => newsroom.refresh('início')), 1000);
+  // Só as fontes devidas (o ritmo sobrevive ao reinício); o curador começa depois dessa primeira coleta:
+  // uma volta 5 s depois e então a cada 6 h (nunca rejeita).
+  setTimeout(() => background('estudos', () => radar.runNow()).finally(() => curator.start()), 3000);
   radar.start();
-  setTimeout(() => curator.run().catch(logBackground), 8000); // o que já estava guardado sem resumo
-  setTimeout(() => discovery.runIfDue().catch(logBackground), 60000); // semanal: confere ao subir e de hora em hora
+  // IA_DESCOBERTA (desligada por padrão): semanal, conferida ao subir e de hora em hora; desligada, só o botão
+  setTimeout(() => discovery.runIfDue().catch(logBackground), 60000);
   setInterval(() => discovery.runIfDue().catch(logBackground), 3600000);
-  lessonQueue.start(); // retoma o que a fila tinha ao reiniciar
+  background('fila de lições', () => lessonQueue.start()); // retoma o que a fila tinha ao reiniciar
   // Só o que falta no índice, em lotes; tira também o que a retenção apagou enquanto o app estava fora.
   setTimeout(() => {
-    indexContent
-      .sync('noticias', news.all())
-      .then(() => indexContent.sync('radar', estudosRepo.all()))
-      .catch(logBackground);
+    background('biblioteca', async () => {
+      await indexContent.sync('noticias', news.all());
+      await indexContent.sync('radar', estudosRepo.all());
+    });
   }, 2000);
   // Docsets preselecionados: em segundo plano, um por vez, só os que faltam (lista vazia = desligado)
-  if (config.bibliotecaPreselecao.length) setTimeout(() => library.ensurePreselected(config.bibliotecaPreselecao), 10000);
+  if (config.bibliotecaPreselecao.length) setTimeout(() => background('biblioteca', () => library.ensurePreselected(config.bibliotecaPreselecao)), 10000);
 });
 
 startScheduler({ newsroom, news, hub, ...config });

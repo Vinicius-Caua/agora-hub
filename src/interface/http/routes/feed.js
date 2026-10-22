@@ -25,7 +25,7 @@ export function feedRoutes({ listFeed, favorites, reads, panelStatus, collect, c
     hub.connect(req, res, ['status', panelStatus()]);
     // Abriu o painel e os dados estão velhos? Busca agora.
     const last = Date.parse(news.meta().lastFetchAt || 0);
-    if (Date.now() - last > STALE_MS) newsroom.refresh('abertura');
+    if (Date.now() - last > STALE_MS) newsroom.refresh('abertura').catch((err) => console.log(`[coleta:abertura] falhou: ${err.message}`));
   });
 
   return router;

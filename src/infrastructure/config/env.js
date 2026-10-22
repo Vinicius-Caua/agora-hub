@@ -6,6 +6,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const num = (value, fallback) => (value === undefined || value === '' || Number.isNaN(Number(value)) ? fallback : Number(value));
 /** URL de serviço opcional: variável vazia desliga; sem variável usa o padrão do docker-compose. */
 const serviceUrl = (value, fallback) => (value ?? fallback).replace(/\/$/, '');
+/** Chave liga/desliga: 1, true, sim ou on liga; qualquer outro valor desliga; sem variável usa o padrão. */
+const flag = (value, fallback) => (value === undefined ? fallback : ['1', 'true', 'sim', 'on'].includes(value.trim().toLowerCase()));
 const env = process.env;
 
 export const config = {
@@ -30,6 +32,11 @@ export const config = {
   cotacoesCacheMin: num(env.COTACOES_CACHE_MIN, 2),
   // Claude (container `ia`) para as lições da Feira de Estudos (deixe vazio para desligar)
   iaCuradoria: env.IA_CURADORIA === undefined || !['', '0'].includes(env.IA_CURADORIA.trim()), // desliga só a curadoria automática
+  iaCuradoriaMaxDia: num(env.IA_CURADORIA_MAX_DIA, 8), // chamadas do curador por dia (lotes de até 20 itens)
+  iaCuradoriaLoteMin: num(env.IA_CURADORIA_LOTE_MIN, 5), // espera juntar isso (ou 12 h) antes de chamar o Claude
+  iaDescoberta: flag(env.IA_DESCOBERTA, false), // descoberta semanal automática; desligada, só o botão "Procurar fontes novas"
+  // Hosts locais aceitos nas sugestões de fonte (só para os testes; o padrão recusa rede local e containers)
+  descobertaHostsPermitidos: (env.DESCOBERTA_HOSTS_PERMITIDOS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   iaUrl: serviceUrl(env.IA_URL, 'http://ia:5000'),
   // Feira de Estudos: fontes próprias e dias guardados (o intervalo é de cada fonte, no catálogo)
   estudosFontesFile: env.ESTUDOS_FONTES_FILE || path.join(ROOT, 'config', 'estudos-fontes.json'),
