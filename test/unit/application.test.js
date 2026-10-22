@@ -465,13 +465,33 @@ describe('perfil.json inválido', () => {
     assert.deepEqual(readPerfil(), { temas: { php: 1 } });
   });
 
-  test('o feed segue ordenado por data e grupo com perfil inválido', () => {
+  test('JSON válido que não é objeto (null, [], número, texto) também cai em {} e avisa uma vez cada', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-')), 'perfil.json');
+    const logs = [];
+    const { readPerfil } = createConfigFiles({ perfilFile: file, log: (m) => logs.push(m) });
+    for (const raw of ['null', '[]', '42', '"texto"']) {
+      fs.writeFileSync(file, raw);
+      assert.deepEqual(readPerfil(), {}, raw);
+      assert.deepEqual(readPerfil(), {}, raw);
+    }
+    assert.equal(logs.length, 1, 'mesmo motivo, um aviso só');
+  });
+
+  test('o feed segue ordenado por data e grupo com perfil malformado', async () => {
     const items = [
       { id: 'a', sourceId: 'x', source: 'X', title: 'um titulo qualquer aqui', summary: '', link: 'https://x/a', area: 'php', publishedAt: new Date(Date.now() - 3600000).toISOString() },
       { id: 'b', sourceId: 'y', source: 'Y', title: 'outro assunto totalmente diferente', summary: '', link: 'https://y/b', area: 'php', publishedAt: new Date().toISOString() },
     ];
     const repo = { all: () => items, meta: () => ({}), sourceStatus: () => null, get: () => null };
-    const readPerfil = createConfigFiles({ perfilFile: '/nao/existe/../x', log: () => {} }).readPerfil;
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-')), 'perfil.json');
+    fs.writeFileSync(file, '{ quebrado');
+    const readPerfil = createConfigFiles({ perfilFile: file, log: () => {} }).readPerfil;
     const studies = createStudies({ repo, collect: { isRunning: () => false }, retentionDays: 14, readPerfil, log: () => {} });
     const feed = studies.feed().items;
     assert.deepEqual(feed.map((i) => i.id), ['b', 'a']);

@@ -18,6 +18,7 @@ export function createConfigFiles({ fontesFile, tagsFile, filtrosFile, cotacoesF
   function readPerfil() {
     try {
       const perfil = readOptionalJson(perfilFile);
+      if (!perfil || typeof perfil !== 'object' || Array.isArray(perfil)) throw new Error('o conteúdo precisa ser um objeto { temas, palavras }');
       perfilError = null;
       return perfil;
     } catch (err) {

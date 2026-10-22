@@ -287,6 +287,7 @@ describe('Radar: relevância (scoreItem)', () => {
     assert.equal(at('laravel 11 tips'), real.palavras.laravel);
     assert.equal(at('Azure Functions na prática'), real.palavras.azure);
     assert.equal(at('php 8.4 chega'), real.palavras.php);
+    assert.equal(at('Clean Architecture na prática'), real.palavras.architecture, 'uma ideia, uma contagem');
     assert.equal(at('Novos LLMs e CVEs'), real.palavras.llms + real.palavras.cves);
     assert.equal(at('uma ia qualquer'), 0, 'IA em maiúsculas é a única grafia');
   });
