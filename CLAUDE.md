@@ -19,10 +19,19 @@ Na Feira de Notícias:
 
 ## Feiras
 Uma "feira" é uma área do hub, com seu próprio conteúdo e subgrupos na barra lateral.
-- **Registro:** `public/js/state/feiras.js` (`FEIRAS`). Cada feira tem `id`, `nome`, `uid` (ID visível), `subgrupos` e, se ainda não existe, `emBreve: true`. A ordem do array é a ordem da lateral. Hoje: `noticias` (Nacional, Global, Favoritos) e `estudos` (em breve).
-- **Rotas:** `public/js/state/routes.js`, puro e sem DOM. Endereço por hash: `#/noticias/<aba>` e `#/estudos`. Endereço vazio, antigo (`#card-x`) ou desconhecido cai em Notícias, na aba salva. `parseRoute` lê o hash, `routeHash` faz o inverso, e cada feira tem seu leitor em `READERS`.
-- **Router:** `public/js/hooks/useRouter.js` aplica a rota (lateral, voltar/avançar e F5). Trocar de feira só esconde ou mostra `<div class="feira" data-feira="...">`; os cards só são redesenhados se a aba mudar. Partes do cabeçalho exclusivas de uma feira levam `data-feira-only="noticias"`.
-- **IDs:** os atuais seguem iguais (`TOPO`, `COTACOES`, `NAC-TEC-03`, `LIVE`, `FILTROS`…). Os do hub são `LATERAL`, `NOTICIAS` e `ESTUDOS`. Feira nova: registrar em `feiras.js`, ler a rota em `routes.js`, criar o `<div class="feira">` e dar um ID visível.
+- **Registro:** `public/js/state/feiras.js` (`FEIRAS`), puro. A ordem do array é a ordem da lateral. Cada entrada tem:
+  - `id` (vira o endereço `#/<id>`), `nome` e `uid` (ID visível no título do grupo)
+  - `subgrupos`: `[{ id, nome, count?(state) }]`. `count` é opcional: sem ele, a lateral não mostra número. Sem subgrupos, o título da feira é o link
+  - `pref` (opcional): chave da preferência que guarda o último subgrupo (Notícias usa `aba`, nome antigo mantido)
+  - `view` (opcional): componente puro `({ sub }) => html`; `views/render.js` cria o `#feira-<id>` e desenha a view na primeira vez e quando o subgrupo muda. Sem `view` = HTML fixo no `index.html` (só Notícias, que nunca é redesenhada pela troca de feira)
+  - `emBreve: true` mostra a marca "em breve"
+  - Hoje: `noticias` (Nacional, Global, Favoritos) e `estudos` (em breve, view `StudiesWelcome`).
+- **Rotas:** `public/js/state/routes.js`, puro e sem DOM, tudo lido do registro. Rota = `{ feira, sub }` (`sub` só em feira com subgrupos). Endereço `#/<feira>/<sub>` ou `#/<feira>`. `parseRoute(hash, saved, feiras)` lê o hash: feira desconhecida, vazia ou antiga (`#card-x`) cai na primeira feira; subgrupo inválido cai no salvo (`saved`, de `savedSubs`), senão no primeiro; feira sem subgrupos ignora o segmento extra. `routeHash` faz o inverso e `currentRoute(state)` lê a rota do estado (`state.subs`, o subgrupo aberto de cada feira; `state.tab` é o nome antigo de `state.subs.noticias`).
+- **Router:** `public/js/hooks/useRouter.js` aplica a rota (lateral, voltar/avançar e F5) e chama `navigation.select(feira, sub)`, que grava a `pref`. Trocar de feira só troca `hidden` dos containers e devolve a rolagem que a feira tinha (`history.scrollRestoration = 'manual'`); o conteúdo só é redesenhado se o subgrupo mudar. Partes do cabeçalho exclusivas de uma feira levam `data-feira-only="<id>"`.
+- **Lateral:** `components/Sidebar.js` desenha o registro; os links vêm de `routeHash` e as contagens de `sidebarCounts(state)` (`{ noticias: { nacional: 650, … } }`, por feira, sem colisão de ids).
+- **IDs:** os atuais seguem iguais (`TOPO`, `COTACOES`, `NAC-TEC-03`, `LIVE`, `FILTROS`…). Os do hub são `LATERAL`, `NOTICIAS` e `ESTUDOS`. IDs próprios da Feira de Estudos, se vierem, começam com `EST-`.
+- **Receita, feira nova:** (1) acrescentar a entrada em `FEIRAS` com `id`, `nome`, `uid`, `subgrupos` e `view`; (2) escrever a view em `components/` (pura, devolve HTML, com o ID visível dentro). Rota, lateral, container e preferência saem do registro. Teste unitário da view; `test/unit/front.test.js` já prova rota e lateral de uma feira genérica.
+- **Receita, subgrupo novo:** acrescentar `{ id, nome, count? }` em `subgrupos` da feira. Endereço e link na lateral saem sozinhos; a view recebe o `sub` novo. Em Notícias, o subgrupo também precisa de dados nos seletores (`state/selectors.js`, que leem `state.tab`).
 - **Prefixo `feira:`** das preferências no `localStorage` (`core/prefs.js`) não muda, para não perder as escolhas salvas.
 
 ## Convenções

@@ -107,7 +107,7 @@ Cada ativo usa o símbolo do Yahoo Finance (o mesmo da URL em finance.yahoo.com)
 
 ## Feiras
 
-Cada feira é registrada em `public/js/state/feiras.js` e tem uma rota em `public/js/state/routes.js` (`#/noticias/<aba>`, `#/estudos`). Para criar outra: registrar a feira, ler a rota, criar o `<div class="feira" data-feira="...">` em `public/index.html` e dar um ID visível.
+Cada feira é uma entrada em `public/js/state/feiras.js`; rota (`#/<feira>/<subgrupo>`, ex.: `#/noticias/global`, `#/estudos`), lateral e container saem desse registro. Para criar outra: registrar a entrada (com `uid`, o ID visível) e escrever a view dela em `public/js/components/`. Os detalhes estão no CLAUDE.md, seção "Feiras".
 
 ## Estrutura
 

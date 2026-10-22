@@ -8,19 +8,17 @@ import { Reader } from '../components/Reader.js';
 import { Section } from '../components/Section.js';
 import { Sidebar } from '../components/Sidebar.js';
 import { SourceOptions, SourceRow, sourcesHealth } from '../components/SourcesPanel.js';
-import { StudiesWelcome } from '../components/StudiesWelcome.js';
 import { TagChips } from '../components/Tag.js';
 import { $, $$, sectionKeyOf, toElement } from '../core/dom.js';
 import { pad, timeAgo } from '../core/format.js';
 import { markText } from '../lib/search.js';
 import { highlight, listenState, ttsAvailable } from '../player/player.js';
 import { PAGE } from '../state/constants.js';
-import { FEIRAS } from '../state/feiras.js';
+import { FEIRAS, sidebarCounts } from '../state/feiras.js';
 import { readerLang, sectionLang } from '../state/language.js';
 import { currentRoute } from '../state/routes.js';
 import {
   cardTags,
-  countByRegion,
   displaySummary,
   displayTitle,
   filtersActive,
@@ -144,20 +142,47 @@ export function renderDateline() {
 export function renderSidebar() {
   const lateral = $('#lateral');
   const focused = lateral.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
-  const counts = { nacional: countByRegion(state, 'nacional'), global: countByRegion(state, 'global'), favoritos: state.favIds.size };
-  lateral.innerHTML = Sidebar({ feiras: FEIRAS, route: currentRoute(state), counts });
+  lateral.innerHTML = Sidebar({ feiras: FEIRAS, route: currentRoute(state), counts: sidebarCounts(state) });
   if (focused) $(`a[href="${focused}"]`, lateral)?.focus();
 }
 
+/** Container da feira (`#feira-<id>`); o de uma feira com view é criado na primeira vez. */
+function feiraEl(feira) {
+  const el = $(`.hub > [data-feira="${feira.id}"]`);
+  if (el) return el;
+  const created = toElement(`<div class="feira" id="feira-${feira.id}" data-feira="${feira.id}" hidden></div>`);
+  $('.hub').append(created);
+  return created;
+}
+
+/** Desenha a view da feira na primeira vez e quando o subgrupo muda; voltar para ela não redesenha. */
+function drawView(feira, el) {
+  const sub = state.subs[feira.id];
+  if (!feira.view || el.dataset.sub === String(sub)) return;
+  el.dataset.sub = String(sub);
+  el.innerHTML = feira.view({ sub });
+}
+
+function showFeira(feira) {
+  const el = feiraEl(feira);
+  el.hidden = feira.id !== state.feira;
+  if (!el.hidden) drawView(feira, el);
+}
+
 /**
- * Mostra só a feira aberta (e os botões do topo que são dela). Só troca `hidden`:
- * o conteúdo das notícias nunca é redesenhado aqui, para não perder leitor, busca e player.
+ * Mostra só a feira aberta (e os botões do topo que são dela). Feira sem view (Notícias)
+ * só troca `hidden`: o conteúdo nunca é redesenhado aqui, para não perder leitor, busca e player.
  */
 export function renderFeira() {
-  for (const el of $$('.hub > [data-feira]')) el.hidden = el.dataset.feira !== state.feira;
+  for (const feira of FEIRAS) showFeira(feira);
   for (const el of $$('[data-feira-only]')) el.hidden = el.dataset.feiraOnly !== state.feira;
-  const studies = $('#feira-estudos');
-  if (!studies.childElementCount) studies.innerHTML = StudiesWelcome();
+}
+
+/** Conteúdo de uma feira depois de trocar o subgrupo: a view dela, ou tudo das notícias (HTML fixo). */
+export function renderContent(id) {
+  const feira = FEIRAS.find((f) => f.id === id);
+  if (feira?.view) return drawView(feira, feiraEl(feira));
+  renderAll();
 }
 
 export function renderSources() {

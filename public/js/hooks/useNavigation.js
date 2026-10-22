@@ -1,20 +1,26 @@
-/* Abas e "ir até a notícia" (clique no Ao vivo ou no aviso de novas). Quem troca a aba é o router. */
+/* Subgrupo de cada feira e "ir até a notícia" (clique no Ao vivo ou no aviso de novas). Quem troca é o router. */
 import { $ } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { DEFAULT_FILTERS, PAGE } from '../state/constants.js';
+import { FEIRAS } from '../state/feiras.js';
 import { routeForTab } from '../state/routes.js';
 import { findItem, passFilters } from '../state/selectors.js';
 import { state } from '../state/state.js';
-import { renderAll, syncFilterInputs } from '../views/render.js';
+import { renderAll, renderContent, syncFilterInputs } from '../views/render.js';
 
 export function useNavigation({ article }) {
   let router = null;
 
-  function setTab(tab, render = true) {
-    state.tab = tab;
-    prefs.set('aba', tab);
-    if (render) renderAll();
+  /** Abre o subgrupo de uma feira e guarda a escolha na preferência dela (Notícias: `aba`). */
+  function select(feira, sub, render = true) {
+    state.subs[feira] = sub;
+    const pref = FEIRAS.find((f) => f.id === feira)?.pref;
+    if (pref) prefs.set(pref, sub);
+    if (render) renderContent(feira);
   }
+
+  /** Aba da Feira de Notícias. */
+  const setTab = (tab, render = true) => select('noticias', tab, render);
 
   /** Garante que o card apareça: tira filtros que o escondem e aumenta o "Mostrar mais". */
   function makeVisible(item) {
@@ -48,5 +54,5 @@ export function useNavigation({ article }) {
   /** O router depende da navegação e vice-versa: main.js liga os dois. */
   const connectRouter = (r) => void (router = r);
 
-  return { setTab, goToItem, connectRouter };
+  return { select, setTab, goToItem, connectRouter };
 }

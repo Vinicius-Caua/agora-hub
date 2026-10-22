@@ -9,8 +9,8 @@ import { Section } from '../../public/js/components/Section.js';
 import { SourceRow, sourcesHealth } from '../../public/js/components/SourcesPanel.js';
 import { Sidebar } from '../../public/js/components/Sidebar.js';
 import { StudiesWelcome } from '../../public/js/components/StudiesWelcome.js';
-import { FEIRAS } from '../../public/js/state/feiras.js';
-import { TABS, currentRoute, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
+import { FEIRAS, savedSubs, sidebarCounts } from '../../public/js/state/feiras.js';
+import { TABS, currentRoute, initialSubs, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
 import { markText, matchesQuery } from '../../public/js/lib/search.js';
 import { splitSentences } from '../../public/js/player/sentences.js';
 import { nativeRate, playerRate } from '../../public/js/player/speed.js';
@@ -221,48 +221,132 @@ describe('lidas nos seletores', () => {
 });
 
 describe('rotas', () => {
+  const salvo = (aba) => ({ noticias: aba });
+
   test('lê as rotas conhecidas', () => {
-    assert.deepEqual(parseRoute('#/noticias/global', 'nacional'), { feira: 'noticias', tab: 'global' });
-    assert.deepEqual(parseRoute('#/noticias/favoritos', 'nacional'), { feira: 'noticias', tab: 'favoritos' });
-    assert.deepEqual(parseRoute('#/estudos', 'global'), { feira: 'estudos' });
+    assert.deepEqual(parseRoute('#/noticias/global', salvo('nacional')), { feira: 'noticias', sub: 'global' });
+    assert.deepEqual(parseRoute('#/noticias/favoritos', salvo('nacional')), { feira: 'noticias', sub: 'favoritos' });
+    assert.deepEqual(parseRoute('#/estudos', salvo('global')), { feira: 'estudos' });
   });
 
   test('vazio, desconhecido ou antigo cai na aba salva; aba salva inválida cai em nacional', () => {
     for (const hash of ['', '#', '#/', '#/foo', '#/noticias/xyz', '#card-abc', '#/noticias']) {
-      assert.deepEqual(parseRoute(hash, 'global'), { feira: 'noticias', tab: 'global' }, hash);
+      assert.deepEqual(parseRoute(hash, salvo('global')), { feira: 'noticias', sub: 'global' }, hash);
     }
-    for (const saved of ['estudos', '', undefined, 'lixo']) {
-      assert.deepEqual(parseRoute('', saved), { feira: 'noticias', tab: 'nacional' }, String(saved));
+    for (const saved of ['estudos', '', undefined, 'lixo', 'constructor']) {
+      assert.deepEqual(parseRoute('', salvo(saved)), { feira: 'noticias', sub: 'nacional' }, String(saved));
     }
+    assert.deepEqual(parseRoute(''), { feira: 'noticias', sub: 'nacional' }, 'sem nada salvo');
   });
 
   test('nome herdado de Object cai na aba salva', () => {
-    for (const hash of ['#/constructor', '#/__proto__', '#/toString', '#/hasOwnProperty']) {
-      assert.deepEqual(parseRoute(hash, 'global'), { feira: 'noticias', tab: 'global' }, hash);
+    for (const hash of ['#/constructor', '#/__proto__', '#/toString', '#/hasOwnProperty', '#/noticias/constructor', '#/noticias/__proto__']) {
+      assert.deepEqual(parseRoute(hash, salvo('global')), { feira: 'noticias', sub: 'global' }, hash);
     }
-    assert.equal(routeHash({ feira: 'noticias' }), '#/noticias/nacional');
+  });
+
+  test('feira sem subgrupos ignora o segmento extra', () => {
+    assert.deepEqual(parseRoute('#/estudos/qualquer', salvo('global')), { feira: 'estudos' });
   });
 
   test('routeHash e routeForTab são o inverso de parseRoute', () => {
-    assert.equal(routeHash({ feira: 'noticias', tab: 'global' }), '#/noticias/global');
+    assert.equal(routeHash({ feira: 'noticias', sub: 'global' }), '#/noticias/global');
     assert.equal(routeHash({ feira: 'estudos' }), '#/estudos');
-    for (const tab of TABS) assert.deepEqual(parseRoute(routeHash(routeForTab(tab)), 'nacional'), { feira: 'noticias', tab });
+    for (const tab of TABS) assert.deepEqual(parseRoute(routeHash(routeForTab(tab)), salvo('nacional')), { feira: 'noticias', sub: tab });
+    assert.deepEqual(TABS, ['nacional', 'global', 'favoritos']);
   });
 
   test('currentRoute lê a rota a partir do estado', () => {
-    assert.deepEqual(currentRoute({ feira: 'noticias', tab: 'global' }), { feira: 'noticias', tab: 'global' });
-    assert.deepEqual(currentRoute({ feira: 'estudos', tab: 'global' }), { feira: 'estudos' });
+    assert.deepEqual(currentRoute({ feira: 'noticias', subs: { noticias: 'global' } }), { feira: 'noticias', sub: 'global' });
+    assert.deepEqual(currentRoute({ feira: 'estudos', subs: { noticias: 'global' } }), { feira: 'estudos' });
+  });
+
+  test('preferências salvas por feira (Notícias continua em "aba")', () => {
+    const lidas = [];
+    const get = (key) => (lidas.push(key), 'global');
+    assert.deepEqual(savedSubs(get), { noticias: 'global' });
+    assert.deepEqual(lidas, ['aba']);
+  });
+});
+
+/** Registro só de teste: prova que feira nova com subgrupos não exige mudar rotas nem lateral. */
+const OFICINA = {
+  id: 'oficina',
+  nome: 'Feira de Teste',
+  uid: 'TESTE',
+  pref: 'oficina-sub',
+  subgrupos: [
+    { id: 'nacional', nome: 'Mesmo id de Notícias', count: () => 5 },
+    { id: 'pratica', nome: 'Prática' },
+  ],
+  view: ({ sub }) => `<p>${sub}</p>`,
+};
+const COM_OFICINA = [...FEIRAS, OFICINA];
+
+describe('registro de feiras genérico', () => {
+  test('rota de uma feira registrada com subgrupos', () => {
+    assert.deepEqual(parseRoute('#/oficina/pratica', {}, COM_OFICINA), { feira: 'oficina', sub: 'pratica' });
+    assert.deepEqual(parseRoute('#/oficina/xyz', {}, COM_OFICINA), { feira: 'oficina', sub: 'nacional' }, 'inválido: primeiro subgrupo');
+    assert.deepEqual(parseRoute('#/oficina', { oficina: 'pratica' }, COM_OFICINA), { feira: 'oficina', sub: 'pratica' }, 'salvo');
+    assert.deepEqual(parseRoute('#/oficina', {}, FEIRAS), { feira: 'noticias', sub: 'nacional' }, 'fora do registro');
+    assert.deepEqual(parseRoute('#/__proto__', {}, COM_OFICINA), { feira: 'noticias', sub: 'nacional' });
+  });
+
+  test('routeHash é o inverso de parseRoute para toda feira e subgrupo', () => {
+    for (const feira of COM_OFICINA) {
+      const routes = feira.subgrupos.length ? feira.subgrupos.map((s) => ({ feira: feira.id, sub: s.id })) : [{ feira: feira.id }];
+      for (const route of routes) assert.deepEqual(parseRoute(routeHash(route), {}, COM_OFICINA), route, routeHash(route));
+    }
+    assert.equal(routeHash({ feira: 'oficina', sub: 'pratica' }), '#/oficina/pratica');
+  });
+
+  test('currentRoute e preferências seguem o registro', () => {
+    const state = { feira: 'oficina', subs: { noticias: 'global', oficina: 'pratica' } };
+    assert.deepEqual(currentRoute(state, COM_OFICINA), { feira: 'oficina', sub: 'pratica' });
+    assert.deepEqual(savedSubs((key) => key, COM_OFICINA), { noticias: 'aba', oficina: 'oficina-sub' });
+  });
+
+  test('cada feira com subgrupos começa no salvo, senão no primeiro', () => {
+    assert.deepEqual(initialSubs({ noticias: 'global', oficina: 'lixo' }, COM_OFICINA), { noticias: 'global', oficina: 'nacional' });
+    assert.deepEqual(initialSubs({ noticias: undefined }), { noticias: 'nacional' });
+  });
+
+  test('contagens por feira não colidem entre subgrupos de mesmo id', () => {
+    const state = { items: [], favIds: new Set(['a', 'b']), filters: DEFAULT_FILTERS(), readIds: new Set(), keepVisible: new Set(), hideRead: false };
+    const counts = sidebarCounts(state, COM_OFICINA);
+    assert.deepEqual(counts.oficina, { nacional: 5 });
+    assert.equal(counts.noticias.favoritos, 2);
+    assert.equal(counts.noticias.nacional, 0);
+    assert.deepEqual(counts.estudos, {});
+  });
+
+  test('a lateral desenha a feira nova com hrefs de routeHash e contagens da própria feira', () => {
+    const counts = { noticias: { nacional: 650 }, oficina: { nacional: 5 } };
+    const html = Sidebar({ feiras: COM_OFICINA, route: { feira: 'oficina', sub: 'pratica' }, counts });
+    assert.match(html, /Feira de Teste[\s\S]*TESTE/);
+    assert.match(html, /href="#\/oficina\/nacional"[^>]*>Mesmo id de Notícias <span class="count">5<\/span>/);
+    assert.match(html, /href="#\/noticias\/nacional"[^>]*>Nacional <span class="count">650<\/span>/);
+    assert.match(html, /href="#\/oficina\/pratica"[^>]*aria-current="page"[^>]*>Prática<\/a>/, 'sem contagem: sem número');
+    assert.equal((html.match(/aria-current/g) || []).length, 1);
+  });
+
+  test('a view vem do registro: Estudos monta as boas-vindas, Notícias é HTML fixo', () => {
+    const byId = Object.fromEntries(FEIRAS.map((f) => [f.id, f]));
+    assert.equal(byId.estudos.view({}), StudiesWelcome());
+    assert.equal(byId.noticias.view, undefined);
+    assert.equal(byId.noticias.pref, 'aba');
   });
 });
 
 describe('lateral', () => {
-  const counts = { nacional: 650, global: 422, favoritos: 0 };
+  const counts = { noticias: { nacional: 650, global: 422, favoritos: 0 } };
 
   test('grupos, subgrupos com contagem e IDs', () => {
-    const html = Sidebar({ feiras: FEIRAS, route: { feira: 'noticias', tab: 'global' }, counts });
+    const html = Sidebar({ feiras: FEIRAS, route: { feira: 'noticias', sub: 'global' }, counts });
     assert.match(html, /<span class="uid">LATERAL<\/span>/);
     assert.match(html, /Feira de Notícias[\s\S]*NOTICIAS[\s\S]*Feira de Estudos[\s\S]*ESTUDOS/);
     assert.match(html, /href="#\/noticias\/nacional"[^>]*>Nacional <span class="count">650<\/span>/);
+    assert.match(html, /href="#\/noticias\/favoritos"[^>]*>Favoritos <span class="count">0<\/span>/);
     assert.match(html, /href="#\/noticias\/global"[^>]*aria-current="page"/);
     assert.doesNotMatch(html, /href="#\/noticias\/nacional"[^>]*aria-current/);
     assert.match(html, /em breve/);

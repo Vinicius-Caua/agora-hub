@@ -1,5 +1,7 @@
 import { prefs } from '../core/prefs.js';
 import { DEFAULT_FILTERS } from './constants.js';
+import { savedSubs } from './feiras.js';
+import { initialSubs } from './routes.js';
 
 /** Estado único da interface. Os hooks mudam; views/render.js desenha a partir dele. */
 export const state = {
@@ -16,7 +18,14 @@ export const state = {
   quotes: [],
   confirmReadSection: null, // seção esperando o segundo clique de "Marcar seção como lida"
   feira: 'noticias', // feira aberta no hub (a rota manda; ver hooks/useRouter.js)
-  tab: prefs.get('aba', 'nacional'),
+  subs: initialSubs(savedSubs((key) => prefs.get(key))), // feira -> subgrupo aberto (a rota acerta no início)
+  /** Aba da Feira de Notícias: o nome antigo de subs.noticias, usado pelos seletores e hooks das notícias. */
+  get tab() {
+    return this.subs.noticias;
+  },
+  set tab(tab) {
+    this.subs.noticias = tab;
+  },
   filters: DEFAULT_FILTERS(),
   limits: {}, // seção -> quantos cards mostrar
   expanded: new Set(), // ids com o leitor aberto

@@ -3,10 +3,12 @@ import { routeHash } from '../state/routes.js';
 
 const CURRENT = ' aria-current="page"';
 
+const Count = (n) => when(n !== undefined, ` <span class="count">${n}</span>`);
+
 function SubItem({ feira, sub, route, counts }) {
-  const active = route.feira === feira.id && route.tab === sub.id;
-  const path = `${feira.id}/${sub.id}`;
-  return `<a class="side-item" href="#/${path}" data-route="${path}"${when(active, CURRENT)}>${esc(sub.nome)} <span class="count">${counts[sub.id] ?? 0}</span></a>`;
+  const active = route.feira === feira.id && route.sub === sub.id;
+  const href = routeHash({ feira: feira.id, sub: sub.id });
+  return `<a class="side-item" href="${href}" data-route="${feira.id}/${sub.id}"${when(active, CURRENT)}>${esc(sub.nome)}${Count(counts[feira.id]?.[sub.id])}</a>`;
 }
 
 /** Feira com subgrupos: título é só rótulo. Sem subgrupos: o próprio título é o link. */
@@ -31,7 +33,7 @@ function FeiraGroup({ feira, route, counts }) {
 
 /**
  * Barra lateral com as feiras do hub.
- * props: feiras (FEIRAS), route (rota ativa), counts ({ nacional, global, favoritos })
+ * props: feiras (FEIRAS), route (rota ativa { feira, sub }), counts por feira ({ noticias: { nacional: 650, … } }, ver sidebarCounts)
  */
 export function Sidebar({ feiras, route, counts }) {
   return `
