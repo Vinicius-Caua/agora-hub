@@ -1,6 +1,13 @@
-# Feira de Notícias Mundiais
+# Ágora
 
-Painel pessoal de notícias que roda na sua máquina como PWA. Ele junta veículos oficiais nacionais e globais, separa tudo por região e por tema e traduz as notícias globais para português.
+Hub pessoal que roda na sua máquina como PWA. Ele reúne "feiras": áreas independentes, cada uma com seu conteúdo, escolhidas na barra lateral (vira gaveta em tela estreita). O endereço acompanha a feira aberta (`#/noticias/global`, `#/estudos`), então voltar, avançar e F5 funcionam.
+
+- **Feira de Notícias:** o painel de notícias, descrito abaixo.
+- **Feira de Estudos:** em breve.
+
+## Feira de Notícias
+
+Painel pessoal de notícias. Ele junta veículos oficiais nacionais e globais, separa tudo por região e por tema e traduz as notícias globais para português.
 
 - **Abas:** Nacional · Global · Favoritos
 - **Seções:** Tecnologia & IA · Geral & Política · Mercado
@@ -17,6 +24,8 @@ Painel pessoal de notícias que roda na sua máquina como PWA. Ele junta veícul
 - **IDs visíveis** (`NAC-TEC-03`, `LIVE`, `FILTROS`…): servem para apontar exatamente onde mudar algo. O botão **IDs** esconde ou mostra.
 
 ## Subir
+
+O repositório é https://github.com/Vinicius-Caua/agora-hub (`~/Documentos/Programacao/Frontend/agora-hub`). Os containers são `agora-app`, `agora-tradutor` e `agora-voz`; os volumes mantêm os nomes antigos (`feira-de-noticias-dashboard_*`), então os dados de antes continuam valendo.
 
 Requisitos: Docker com o plugin `compose`.
 
@@ -96,6 +105,10 @@ Cada ativo usa o símbolo do Yahoo Finance (o mesmo da URL em finance.yahoo.com)
 - `casas`: casas decimais (padrão 2); `"ativo": false` esconde sem apagar
 - Símbolo errado aparece com `—` e o erro no tooltip. Vale na próxima consulta, sem reiniciar.
 
+## Feiras
+
+Cada feira é registrada em `public/js/state/feiras.js` e tem uma rota em `public/js/state/routes.js` (`#/noticias/<aba>`, `#/estudos`). Para criar outra: registrar a feira, ler a rota, criar o `<div class="feira" data-feira="...">` em `public/index.html` e dar um ID visível.
+
 ## Estrutura
 
 Backend em camadas (as de dentro não conhecem as de fora):
@@ -116,6 +129,8 @@ Front-end em módulos ES, sem build:
 ```
 public/js/
   main.js          liga os eventos da tela aos hooks e inicia
+  state/feiras.js  registro das feiras (lateral); state/routes.js: rotas por hash, puras
+  hooks/useRouter.js  aplica a rota: lateral, voltar/avançar e F5
   components/      pedaços de tela (Card, Reader, Section, LiveList…): recebem dados, devolvem HTML
   hooks/           ações e efeitos (useArticle, useFilters, useLive…): mudam o estado e redesenham
   state/           estado único, seletores puros e idioma por seção

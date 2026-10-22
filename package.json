@@ -1,7 +1,7 @@
 {
-  "name": "feira-noticias",
-  "version": "0.1.0",
-  "description": "Painel pessoal de notícias nacionais e globais (tecnologia, política e mercado) como PWA local.",
+  "name": "agora-hub",
+  "version": "0.2.0",
+  "description": "Hub pessoal: notícias de tecnologia, IA, política e mercado, e estudos.",
   "private": true,
   "type": "module",
   "main": "src/server.js",

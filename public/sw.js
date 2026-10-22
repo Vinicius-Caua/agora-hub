@@ -1,5 +1,5 @@
 /* Service worker: deixa o painel instalável e abre mesmo sem rede (mostra a última edição). */
-const VERSION = 'feira-v9';
+const VERSION = 'agora-v1';
 // Os módulos de /js/ entram no cache conforme são carregados (estratégia abaixo)
 const SHELL = ['/', '/index.html', '/styles.css', '/js/main.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 

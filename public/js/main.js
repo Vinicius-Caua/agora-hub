@@ -1,5 +1,5 @@
 /* =========================================================================
-   Feira de Notícias Mundiais — front-end (JS puro, sem build)
+   Ágora — front-end (JS puro, sem build)
      components/  pedaços de tela: recebem dados, devolvem HTML
      hooks/       ações do usuário e efeitos (mudam o estado e redesenham)
      state/       estado único, seletores puros e idioma

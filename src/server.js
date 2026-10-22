@@ -91,7 +91,7 @@ const app = createHttpApp({
 /* ---------------------------------- início ---------------------------------- */
 
 app.listen(config.port, () => {
-  console.log(`Feira de Notícias rodando em http://localhost:${config.port}`);
+  console.log(`Ágora rodando em http://localhost:${config.port}`);
   pruneNews();
   setTimeout(() => newsroom.refresh('início'), 1000);
 });

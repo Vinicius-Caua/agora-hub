@@ -1,8 +1,9 @@
 # Contexto para o Claude
 
-Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker compose`. Iniciado em 16/10/2026 numa sessão do Claude (Cowork) e continuado no Claude Code CLI.
+Projeto pessoal do Vinicius: **Ágora**, um hub local (PWA) rodando via `docker compose`, com uma barra lateral de "feiras". A primeira é a Feira de Notícias (o painel original, iniciado em 16/10/2026 numa sessão do Claude (Cowork) e continuado no Claude Code CLI); a Feira de Estudos está em breve. O projeto foi renomeado para Ágora em 22/10/2026.
 
 ## O que o Vinicius quer
+Na Feira de Notícias:
 - **Regiões:** Nacional (fontes BR, em PT) e Global (fontes internacionais traduzidas para PT).
 - **Temas:** Tecnologia & IA · Geral & Política · Mercado. Interseções como tech × geopolítica (ex.: drones com IA na guerra Rússia–Ucrânia) aparecem nas duas seções.
 - **Fontes:** só veículos oficiais e reconhecidos, nunca agregadores genéricos.
@@ -16,6 +17,14 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
 - **Tradução:** LibreTranslate local. A IA (Claude API com chave própria) é um próximo passo opcional, e tudo tem que funcionar sem ela.
 - **Linguagem e arquitetura:** a critério do Claude. Ele não quer se preocupar com isso.
 
+## Feiras
+Uma "feira" é uma área do hub, com seu próprio conteúdo e subgrupos na barra lateral.
+- **Registro:** `public/js/state/feiras.js` (`FEIRAS`). Cada feira tem `id`, `nome`, `uid` (ID visível), `subgrupos` e, se ainda não existe, `emBreve: true`. A ordem do array é a ordem da lateral. Hoje: `noticias` (Nacional, Global, Favoritos) e `estudos` (em breve).
+- **Rotas:** `public/js/state/routes.js`, puro e sem DOM. Endereço por hash: `#/noticias/<aba>` e `#/estudos`. Endereço vazio, antigo (`#card-x`) ou desconhecido cai em Notícias, na aba salva. `parseRoute` lê o hash, `routeHash` faz o inverso, e cada feira tem seu leitor em `READERS`.
+- **Router:** `public/js/hooks/useRouter.js` aplica a rota (lateral, voltar/avançar e F5). Trocar de feira só esconde ou mostra `<div class="feira" data-feira="...">`; os cards só são redesenhados se a aba mudar. Partes do cabeçalho exclusivas de uma feira levam `data-feira-only="noticias"`.
+- **IDs:** os atuais seguem iguais (`TOPO`, `COTACOES`, `NAC-TEC-03`, `LIVE`, `FILTROS`…). Os do hub são `LATERAL`, `NOTICIAS` e `ESTUDOS`. Feira nova: registrar em `feiras.js`, ler a rota em `routes.js`, criar o `<div class="feira">` e dar um ID visível.
+- **Prefixo `feira:`** das preferências no `localStorage` (`core/prefs.js`) não muda, para não perder as escolhas salvas.
+
 ## Convenções
 - Commits **em português** no padrão `prefixo: descrição` (`feat`, `fix`, `style`, `refactor`, `docs`, `test`, `chore`). O repositório vai para o GitHub.
 - Responder em português.
@@ -26,13 +35,14 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
 - Front-end em HTML/CSS/JS puro, sem build, em `public/js/`: `components/` (funções puras que devolvem HTML), `hooks/` (ações), `state/`, `views/`, `services/`, `player/`.
 - Código simples: funções pequenas, sem `if` aninhado, retorno cedo.
 - Configuração editável em `config/fontes.json`, `config/tags.json`, `config/filtros.json` e `config/cotacoes.json`. Esses arquivos são relidos a cada coleta (cotações: a cada consulta), sem precisar reiniciar.
-- Dados em JSON no volume Docker `feira-data`.
+- Dados em JSON no volume Docker `feira-data` (nome real `feira-de-noticias-dashboard_feira-data`).
 - `npm test` roda os testes unitários e os de regressão (API contra serviços falsos e interface no Chrome headless). Rodar antes de cada commit.
 - Detalhes no README.md.
 
-## Estado em 16/10/2026
-- Rodando no Docker com feeds reais: 41 fontes ok, PWA instalado e fixado na dock do Ubuntu. Repositório público em https://github.com/Vinicius-Caua/feira-de-noticias-dashboard (commits com `vinipg1@hotmail.com`, configurado só neste repo).
-- Containers: `app` (painel), `translate` (LibreTranslate) e `voz` (Piper, leitor em voz alta).
+## Estado em 22/10/2026
+- Rodando no Docker com feeds reais: 41 fontes ok, PWA instalado e fixado na dock do Ubuntu. Repositório público em https://github.com/Vinicius-Caua/agora-hub, em `~/Documentos/Programacao/Frontend/agora-hub` (commits com `vinipg1@hotmail.com`, configurado só neste repo).
+- Containers: `agora-app` (hub), `agora-tradutor`, `agora-voz`; serviços do compose: `app` (hub), `translate` (LibreTranslate) e `voz` (Piper, leitor em voz alta).
+- Hub Ágora v0.2 (22/10/2026): lateral com feiras, rotas por endereço, gaveta na tela estreita, Feira de Estudos em breve e renomeação do projeto. Os volumes mantêm os nomes antigos (`feira-de-noticias-dashboard_*`) para não perder dados.
 - Feito desde a v0.1:
   - correção de permissões da imagem
   - filtro de entretenimento e publicidade (`config/filtros.json`)

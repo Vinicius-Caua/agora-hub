@@ -246,10 +246,12 @@ describe('tempo real e arquivos', () => {
   test('serve o painel e o service worker sem cache', async () => {
     const index = await p.api('/');
     assert.equal(index.status, 200);
-    assert.match(index.body.toString(), /Feira de Notícias/);
+    assert.match(index.body.toString(), /Ágora/);
     const sw = await p.api('/sw.js');
     assert.equal(sw.headers.get('cache-control'), 'no-cache');
-    assert.equal((await p.api('/manifest.webmanifest')).status, 200);
+    const manifest = await p.api('/manifest.webmanifest');
+    assert.equal(manifest.status, 200);
+    assert.equal(manifest.body.name, 'Ágora');
   });
 });
 

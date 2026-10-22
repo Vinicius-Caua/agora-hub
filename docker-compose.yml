@@ -1,10 +1,10 @@
-# Sobe tudo com:  docker compose up -d --build
+# Ágora. Sobe tudo com: docker compose up -d --build
 # Painel em:      http://localhost:8787
 
 services:
   app:
     build: .
-    container_name: feira-noticias
+    container_name: agora-app
     restart: unless-stopped
     ports:
       - "127.0.0.1:${PORT:-8787}:8787" # só acessível nesta máquina
@@ -27,7 +27,7 @@ services:
 
   translate:
     image: libretranslate/libretranslate:latest
-    container_name: feira-tradutor
+    container_name: agora-tradutor
     restart: unless-stopped
     environment:
       LT_LOAD_ONLY: en,pt # baixa só inglês e português (bem mais leve)
@@ -36,12 +36,15 @@ services:
 
   voz:
     build: ./voz
-    container_name: feira-voz
+    container_name: agora-voz
     restart: unless-stopped
     volumes:
       - voz-models:/data # vozes do Piper (~60 MB cada), baixadas no primeiro uso
 
 volumes:
   feira-data:
+    name: feira-de-noticias-dashboard_feira-data
   lt-models:
+    name: feira-de-noticias-dashboard_lt-models
   voz-models:
+    name: feira-de-noticias-dashboard_voz-models

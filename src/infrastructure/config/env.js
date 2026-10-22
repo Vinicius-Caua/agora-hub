@@ -35,5 +35,5 @@ export const config = {
   cotacoesFile: env.COTACOES_FILE || path.join(ROOT, 'config', 'cotacoes.json'),
   fetchConcurrency: num(env.FETCH_CONCURRENCY, 6),
   fetchTimeoutMs: num(env.FETCH_TIMEOUT_MS, 15000),
-  userAgent: env.USER_AGENT || 'Mozilla/5.0 (X11; Linux x86_64) FeiraDeNoticias/0.1 (leitor pessoal de RSS)',
+  userAgent: env.USER_AGENT || 'Mozilla/5.0 (X11; Linux x86_64) Agora/0.2 (leitor pessoal de RSS)',
 };
