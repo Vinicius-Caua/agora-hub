@@ -20,6 +20,7 @@ export function createSearchIndex(file) {
     kind unindexed, ref unindexed, docset unindexed, titulo, texto, tokenize = 'unicode61 remove_diacritics 2')`);
   const insert = db.prepare('insert into busca (kind, ref, docset, titulo, texto) values (?, ?, ?, ?, ?)');
   const dropItem = db.prepare('delete from busca where kind = ? and ref = ? and docset = ?');
+  const promote = db.prepare("update busca set docset = ? where kind = 'docs' and docset = ?");
   const dropDocset = db.prepare("delete from busca where kind = 'docs' and docset = ?");
 
   function transaction(work) {
@@ -38,6 +39,21 @@ export function createSearchIndex(file) {
     transaction(() => {
       dropDocset.run(slug);
       for (const p of pages) insert.run('docs', p.path, slug, p.titulo || p.path, p.texto || '');
+    });
+  }
+
+  /** Um lote de páginas (docset de preparo, p.ex. `slug.tmp`), numa transação. */
+  function indexPages(docset, pages) {
+    transaction(() => {
+      for (const p of pages) insert.run('docs', p.path, docset, p.titulo || p.path, p.texto || '');
+    });
+  }
+
+  /** Troca atômica: as linhas antigas de `slug` saem e as de preparo passam a ser `slug`. */
+  function commitDocset(slug, staging) {
+    transaction(() => {
+      dropDocset.run(slug);
+      promote.run(slug, staging);
     });
   }
 
@@ -69,5 +85,5 @@ export function createSearchIndex(file) {
 
   const docsets = () => db.prepare("select distinct docset from busca where kind = 'docs'").all().map((r) => r.docset);
 
-  return { indexDocset, removeDocset, indexItems, search, docsets };
+  return { indexDocset, indexPages, commitDocset, removeDocset, indexItems, search, docsets };
 }

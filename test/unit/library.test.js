@@ -163,3 +163,54 @@ describe('indexação de conteúdo', () => {
     assert.equal(logs.length, 3);
   });
 });
+
+describe('indexação em lotes', () => {
+  const bigDevdocs = (n) => ({
+    async catalog() { return []; },
+    async file(_slug, name) {
+      if (name === 'index.json') return JSON.stringify({ entries: [] });
+      return JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, `<p>pagina ${i} <b>texto</b> ${'palavra '.repeat(40)}</p>`])));
+    },
+  });
+
+  test('o laço de eventos roda enquanto um docset grande é indexado', async () => {
+    const dir = tmp();
+    const lib = createLibrary({ devdocs: bigDevdocs(4000), index: createSearchIndex(path.join(dir, 'i.db')), dir: path.join(dir, 'docs') });
+    let ticks = 0;
+    let done = false;
+    (function loop() {
+      if (done) return;
+      ticks++;
+      setImmediate(loop);
+    })();
+    await lib.install('grande');
+    done = true;
+    assert.ok(ticks >= 10, `só ${ticks} voltas do laço durante a indexação`);
+    assert.equal(lib.search('pagina').length > 0, true);
+  });
+
+  test('falha no meio dos lotes não deixa linhas, pasta nem docset pronto, e o retry funciona', async () => {
+    const dir = tmp();
+    const docs = path.join(dir, 'docs');
+    const real = createSearchIndex(path.join(dir, 'i.db'));
+    let calls = 0;
+    const index = { ...real, indexPages(d, pages) { if (++calls === 3) throw new Error('disco cheio'); return real.indexPages(d, pages); } };
+    const lib = createLibrary({ devdocs: bigDevdocs(1000), index, dir: docs });
+    await assert.rejects(lib.install('grande'), /disco cheio/);
+    assert.deepEqual(fs.readdirSync(docs), []);
+    assert.deepEqual(real.docsets(), []);
+    assert.deepEqual(lib.search('pagina'), []);
+    await lib.install('grande');
+    assert.deepEqual(real.docsets(), ['grande']);
+    assert.equal(lib.installed()[0].status, 'ready');
+  });
+
+  test('reinstalar troca as linhas antigas sem duplicar', async () => {
+    const dir = tmp();
+    const index = createSearchIndex(path.join(dir, 'i.db'));
+    const lib = createLibrary({ devdocs: bigDevdocs(300), index, dir: path.join(dir, 'docs') });
+    await lib.install('g');
+    await lib.install('g');
+    assert.equal(index.search('pagina', { limit: 100 }).filter((h) => h.ref === 'p1').length, 1);
+  });
+});

@@ -4,6 +4,8 @@ import { stripHtml } from '../domain/text.js';
 
 const SAFE_SLUG = /^[\w.~-]+$/;
 const KINDS = ['docs', 'radar', 'licoes', 'noticias'];
+const CHUNK = 200;
+const tick = () => new Promise((resolve) => setImmediate(resolve));
 const noAnchor = (p) => String(p).split('#')[0];
 
 const versionOf = (d) => (String(d.version).match(/\d+/g) || []).map(Number);
@@ -59,11 +61,23 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
     return [...ready, ...others];
   }
 
-  /** Páginas para o índice: título do primeiro item do index.json que aponta para a página. */
-  function toPages(db, indexJson) {
+  /** Indexa em lotes (texto puro e inserção por lote), cedendo o laço de eventos entre eles; só no fim troca o docset. */
+  async function indexInChunks(slug, db, indexJson) {
     const titles = new Map();
     for (const e of indexJson.entries || []) if (!titles.has(noAnchor(e.path))) titles.set(noAnchor(e.path), e.name);
-    return Object.entries(db).map(([p, html]) => ({ path: p, titulo: titles.get(p) || p, texto: stripHtml(html) }));
+    const staging = `${slug}.tmp`;
+    try {
+      const paths = Object.keys(db);
+      for (let i = 0; i < paths.length; i += CHUNK) {
+        const pages = paths.slice(i, i + CHUNK).map((p) => ({ path: p, titulo: titles.get(p) || p, texto: stripHtml(db[p]) }));
+        index.indexPages(staging, pages);
+        await tick();
+      }
+      index.commitDocset(slug, staging);
+    } catch (err) {
+      index.removeDocset(staging);
+      throw err;
+    }
   }
 
   async function doInstall(slug) {
@@ -77,7 +91,7 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
       fs.writeFileSync(path.join(tmp, 'index.json'), indexText);
       fs.writeFileSync(path.join(tmp, 'db.json'), dbText);
       setStatus(slug, 'indexing');
-      index.indexDocset(slug, toPages(JSON.parse(dbText), JSON.parse(indexText)));
+      await indexInChunks(slug, JSON.parse(dbText), JSON.parse(indexText));
       fs.rmSync(dirOf(slug), { recursive: true, force: true });
       fs.renameSync(tmp, dirOf(slug));
       pagesCache.delete(slug);
@@ -144,6 +158,7 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
     for (const slug of slugs) {
       if (isReady(slug)) continue;
       await install(slug).catch(() => {});
+      await tick();
     }
   }
 
