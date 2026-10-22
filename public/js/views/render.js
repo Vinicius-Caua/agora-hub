@@ -15,7 +15,7 @@ import { markText } from '../lib/search.js';
 import { highlight, listenState, ttsAvailable } from '../player/player.js';
 import { PAGE } from '../state/constants.js';
 import { FEIRAS, sidebarCounts } from '../state/feiras.js';
-import { readerLang, sectionLang } from '../state/language.js';
+import { itemLang, readerLang, sectionLang } from '../state/language.js';
 import { currentRoute } from '../state/routes.js';
 import {
   cardTags,
@@ -60,9 +60,10 @@ function readerHtml(item, uid, key) {
 }
 
 function cardHtml(item, uid, key) {
-  const lang = sectionLang(key);
+  const lang = itemLang(item, key);
   const foreign = isForeign(item);
   const translated = foreign && lang === 'pt' && Boolean(item.titlePt);
+  const pending = foreign && lang === 'pt' && !item.titlePt;
   const expanded = state.expanded.has(item.id);
   return Card({
     item,
@@ -71,7 +72,7 @@ function cardHtml(item, uid, key) {
     title: displayTitle(item, lang),
     summary: displaySummary(item, lang),
     tags: cardTags(state.tagMap, item),
-    badge: { foreign, translated, lang, tag: langTag(item) },
+    badge: { foreign, translated, pending, tag: langTag(item) },
     expanded,
     fav: state.favIds.has(item.id),
     read: state.readIds.has(item.id),

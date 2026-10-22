@@ -3,10 +3,12 @@ import { fullDate, timeAgo } from '../core/format.js';
 import { ICON } from './icons.js';
 import { Tag } from './Tag.js';
 
-function LangBadge({ foreign, translated, lang, tag }) {
+/** Botão ao lado do título: traduzido (EN→PT) ou original (EN). Sem tradução ainda: desabilitado. */
+function LangPill({ foreign, translated, pending = false, tag }) {
   if (!foreign) return '';
-  const title = translated ? 'Traduzido automaticamente' : lang === 'pt' ? 'Tradução pendente' : 'Texto original';
-  return `<span class="lang" title="${title}">${translated ? `${tag}→PT` : tag}</span>`;
+  const title = pending ? 'Tradução pendente' : translated ? 'Ver no original' : 'Traduzir esta matéria';
+  const disabled = pending ? ' disabled' : '';
+  return `<button class="lang-pill" data-act="card-lang" aria-pressed="${translated}" title="${title}"${disabled}>${translated ? `${tag}→PT` : tag}</button>`;
 }
 
 const Thumb = (image) =>
@@ -22,18 +24,17 @@ const Actions = ({ item, expanded, fav, read }) => `
 
 /**
  * Card de notícia.
- * props: item, uid, key, title, summary, tags, badge (LangBadge props), expanded, fav, read, isNew, reader (HTML), highlight(texto)
+ * props: item, uid, key, title, summary, tags, badge (LangPill props: foreign, translated, pending, tag), expanded, fav, read, isNew, reader (HTML), highlight(texto)
  */
 export function Card({ item, uid, key, title, summary, tags, badge, expanded, fav, read = false, isNew, reader, highlight }) {
   return `
   <article class="card ${isNew ? 'is-new' : ''} ${read ? 'is-read' : ''}" id="card-${item.id}" data-id="${item.id}" data-tts="sec|${key}|${item.id}">
     <div class="card-top">${tags.map(Tag).join('')}<span class="uid">${uid}</span></div>
     <div class="card-main">
-      <h3 class="card-title" data-tts="art|${key}|${item.id}|t"><button data-act="toggle" aria-expanded="${expanded}">${highlight(title)}</button></h3>
+      <h3 class="card-title" data-tts="art|${key}|${item.id}|t"><button data-act="toggle" aria-expanded="${expanded}">${highlight(title)}</button>${LangPill(badge)}</h3>
       ${when(summary, () => `<p class="card-summary">${highlight(summary)}</p>`)}
       <div class="card-meta">
         <span class="src">${highlight(item.source)}</span><span>·</span><time datetime="${item.publishedAt}" title="${fullDate(item.publishedAt)}">${timeAgo(item.publishedAt)}</time>
-        ${LangBadge(badge)}
       </div>
     </div>
     ${Thumb(item.image)}

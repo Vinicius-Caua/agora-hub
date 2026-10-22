@@ -90,7 +90,7 @@ describe('componentes', () => {
       title: 'Chips sobem',
       summary: '',
       tags: [{ id: 'ia', nome: 'IA', cor: 'violeta' }],
-      badge: { foreign: true, translated: true, lang: 'pt', tag: 'EN' },
+      badge: { foreign: true, translated: true, pending: false, tag: 'EN' },
       expanded: false,
       fav: false,
       isNew: false,
@@ -103,13 +103,22 @@ describe('componentes', () => {
     const html = card();
     assert.match(html, /<span class="uid">GLO-TEC-01<\/span>/);
     assert.match(html, /class="tag"[^>]*>IA</);
-    assert.match(html, />EN→PT</);
+    assert.match(html, /<\/button><button class="lang-pill" data-act="card-lang" aria-pressed="true" title="Ver no original">EN→PT</);
+    assert.doesNotMatch(html, /card-meta[^]*lang-pill/);
     assert.doesNotMatch(html, /card-summary/);
     assert.doesNotMatch(html, /class="reader"/);
     assert.match(card({ expanded: true }), /class="reader"/);
     assert.match(card({ fav: true }), /Favoritado/);
     assert.match(card(), /data-act="read" aria-pressed="false"[^>]*>.*Marcar como lida/);
     assert.doesNotMatch(card(), /is-read/);
+  });
+
+  test('Card: botão de idioma ao lado do título (original, pendente e matéria em português)', () => {
+    const orig = card({ badge: { foreign: true, translated: false, pending: false, tag: 'EN' } });
+    assert.match(orig, /data-act="card-lang" aria-pressed="false" title="Traduzir esta matéria">EN</);
+    const pendente = card({ badge: { foreign: true, translated: false, pending: true, tag: 'EN' } });
+    assert.match(pendente, /aria-pressed="false" title="Tradução pendente" disabled>EN</);
+    assert.doesNotMatch(card({ badge: { foreign: false, translated: false, pending: false, tag: 'PT' } }), /card-lang/);
   });
 
   test('Card e Ao vivo lidos ficam marcados', () => {
@@ -135,7 +144,9 @@ describe('componentes', () => {
     const section = { key: 'global-tecnologia', area: 'tecnologia', title: 'Tecnologia & IA', uidPrefix: 'GLO-TEC', list: [item], emptyMsg: 'vazio' };
     const html = Section({ section, cards: 'C', rest: 9, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L' });
     assert.match(html, /1 notícia</);
-    assert.match(html, /data-act="lang"[^>]*aria-pressed="true"/);
+    assert.match(html, /data-act="lang"[^>]*aria-pressed="true"[^>]*>.*Traduzido</);
+    const orig = Section({ section, cards: 'C', rest: 0, page: 8, lang: 'orig', hasForeign: true, listenButton: 'L' });
+    assert.match(orig, /data-act="lang"[^>]*aria-pressed="false"[^>]*>.*Original</);
     assert.match(html, /Mostrar mais 8 de 9/);
     assert.match(html, /data-act="read-section"/);
     const lidas = Section({ section: { ...section, list: [item, item] }, cards: 'C', rest: 0, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L', unread: 1 });

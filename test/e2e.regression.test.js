@@ -76,7 +76,7 @@ describe('interface', { skip }, () => {
       assert.equal(uids[0], 'NAC-GER-01');
       assert.ok(Number(await text(page, NAC_COUNT)) >= 4);
       assert.equal(await text(page, FAV_COUNT), '0');
-      assert.ok(!(await texts(page, '.card-title')).some((t) => t.includes('A Fazenda')), 'filtrada não aparece');
+      assert.ok(!(await texts(page, '.card-title [data-act="toggle"]')).some((t) => t.includes('A Fazenda')), 'filtrada não aparece');
       assert.deepEqual(page.erros || [], []);
     } finally {
       await page.fechar();
@@ -87,20 +87,55 @@ describe('interface', { skip }, () => {
     const page = await abrir({ aba: 'global' });
     try {
       const sec = '#sec-global-tecnologia';
-      assert.ok((await texts(page, `${sec} .card-title`)).includes('PT Military drones guided by AI reshape the war in Ukraine'));
-      assert.ok((await texts(page, `${sec} .card-meta .lang`)).every((t) => t === 'EN→PT'));
+      assert.ok((await texts(page, `${sec} .card-title [data-act="toggle"]`)).includes('PT Military drones guided by AI reshape the war in Ukraine'));
+      assert.ok((await texts(page, `${sec} .lang-pill`)).every((t) => t === 'EN→PT'));
       const btn = `${sec} [data-act="lang"]`;
       assert.equal(await page.$eval(btn, (b) => b.getAttribute('aria-pressed')), 'true');
 
       await page.click(btn);
       await page.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'false', {}, btn);
-      assert.ok((await texts(page, `${sec} .card-title`)).includes('Military drones guided by AI reshape the war in Ukraine'));
-      assert.ok((await texts(page, `${sec} .card-meta .lang`)).every((t) => t === 'EN'));
+      assert.ok((await texts(page, `${sec} .card-title [data-act="toggle"]`)).includes('Military drones guided by AI reshape the war in Ukraine'));
+      assert.ok((await texts(page, `${sec} .lang-pill`)).every((t) => t === 'EN'));
       assert.ok((await texts(page, '#live-list .t')).includes('Military drones guided by AI reshape the war in Ukraine'));
 
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector(sec);
       assert.equal(await page.$eval(btn, (b) => b.getAttribute('aria-pressed')), 'false', 'escolha persiste');
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('Global: botão ao lado do título traduz só uma matéria, o leitor acompanha e o da seção zera tudo', async () => {
+    const page = await abrir({ aba: 'global' });
+    try {
+      const sec = '#sec-global-tecnologia';
+      const btn = `${sec} [data-act="lang"]`;
+      const pills = () => page.$$eval(`${sec} .lang-pill`, (els) => els.map((e) => e.getAttribute('aria-pressed')));
+      await page.click(btn);
+      await page.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'false', {}, btn);
+      assert.ok((await pills()).every((v) => v === 'false'));
+
+      const card = await page.waitForSelector(cardBy('Military drones guided'));
+      await (await card.$('.lang-pill')).click();
+      await page.waitForFunction((s) => [...document.querySelectorAll(s)].some((e) => e.textContent.trim() === 'EN→PT'), {}, `${sec} .lang-pill`);
+      assert.deepEqual((await pills()).filter((v) => v === 'true').length, 1, 'só uma matéria traduzida');
+      assert.ok((await texts(page, `${sec} .card-title [data-act="toggle"]`)).includes('PT Military drones guided by AI reshape the war in Ukraine'));
+      assert.equal(await page.$eval(btn, (b) => b.getAttribute('aria-pressed')), 'false', 'a seção segue no original');
+
+      await (await (await page.waitForSelector(cardBy('PT Military drones'))).$('.card-actions [data-act="toggle"]')).click();
+      await page.waitForFunction(() => {
+        const ps = [...document.querySelectorAll('.reader-body p')];
+        return ps.length > 0 && ps.every((p) => p.textContent.startsWith('PT '));
+      });
+      assert.equal(await text(page, '.reader [data-act="translate-article"]'), 'Ver no original');
+
+      await page.click(btn);
+      await page.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'true', {}, btn);
+      assert.ok((await pills()).every((v) => v === 'true'), 'seção traduzida: tudo traduzido');
+      await page.click(btn);
+      await page.waitForFunction((s) => document.querySelector(s).getAttribute('aria-pressed') === 'false', {}, btn);
+      assert.ok((await pills()).every((v) => v === 'false'), 'seção original: escolhas individuais zeradas');
     } finally {
       await page.fechar();
     }
@@ -311,7 +346,7 @@ describe('interface', { skip }, () => {
       assert.equal(await page.$eval('#f-hide-read', (b) => b.getAttribute('aria-pressed')), 'true');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#sections .card');
-      assert.ok(!(await texts(page, '.card-title')).some((t) => t.includes('Congresso discute')), 'escolha persiste');
+      assert.ok(!(await texts(page, '.card-title [data-act="toggle"]')).some((t) => t.includes('Congresso discute')), 'escolha persiste');
 
       // Abrir a matéria marca como lida, mas o card fica na tela nesta visita
       const camara = await page.waitForSelector(cardBy('Câmara aprova'));
