@@ -98,7 +98,8 @@ button, input, select { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.wrap { max-width: 1320px; margin: 0 auto; padding: 0 24px; }
+:root { --hub-max: 1688px; --lateral-w: 208px; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 0 24px; }
 
 /* ---------- IDs visíveis (para apontar melhorias) ---------- */
 .uid {
@@ -116,7 +117,9 @@ html.pre-no-ids .uid { display: none; }
 
 /* ---------- Topo ---------- */
 .topbar { border-bottom: 3px double var(--line-strong); background: var(--surface); }
-.topbar .wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 14px; flex-wrap: wrap; }
+.topbar .wrap { max-width: var(--hub-max); padding-left: 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 14px; flex-wrap: wrap; }
+.brand { margin-right: auto; }
+#btn-menu { display: none; align-self: center; font-size: 18px; line-height: 1; }
 .brand h1 { margin: 0; font: 700 30px/1.05 var(--serif); letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
 .brand h1 small { font: italic 400 20px var(--serif); color: var(--muted); }
 .dateline { margin-top: 6px; color: var(--muted); font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -168,19 +171,20 @@ html.pre-no-ids .uid { display: none; }
 .quote.down .q-chg { color: var(--t-vermelho); }
 .quote.err .q-price { color: var(--muted); }
 
-.hub { flex: 1; display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
+.hub { flex: 1; max-width: var(--hub-max); margin: 0 auto; width: 100%; display: grid; grid-template-columns: var(--lateral-w) minmax(0, 1fr); align-items: start; }
 .feira { min-width: 0; }
 
 /* LATERAL (feiras e subgrupos) */
 .lateral { align-self: stretch; background: var(--surface); border-right: 1px solid var(--line); }
-.sidebar { position: sticky; top: 0; display: grid; gap: 14px; padding: 14px 10px 24px; }
+.sidebar { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px 10px 24px; }
 .sidebar > .uid { justify-self: start; margin-left: 6px; }
-.side-group { display: grid; gap: 2px; }
+.side-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .side-head { display: flex; align-items: center; gap: 6px; padding: 0 6px 4px; }
-.side-title { font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-decoration: none; }
+.side-title { white-space: nowrap; font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); text-decoration: none; }
 a.side-title { padding: 4px 6px; margin-left: -6px; border-radius: 6px; }
 a.side-title:hover, a.side-title[aria-current='page'] { color: var(--ink); background: var(--surface-2); }
-.side-head .uid { margin-left: auto; padding: 2px 4px; font-size: 9.5px; }
+.side-head { flex-wrap: wrap; row-gap: 2px; }
+.side-head .uid { margin-left: auto; flex: none; padding: 2px 4px; font-size: 9.5px; }
 .side-head .badge { font: 600 9.5px var(--sans); color: var(--muted); border: 1px dashed var(--muted); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
 .side-item {
   display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 14px; border-radius: 6px;
@@ -350,6 +354,25 @@ body.has-player .toasts { bottom: 90px; }
 .toast button { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
 
 /* ---------- Responsivo ---------- */
+@media (max-width: 1500px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+/* Gaveta: abaixo disso três colunas apertariam os cards (< ~560 px). */
+@media (max-width: 1180px) {
+  #btn-menu { display: inline-flex; }
+  .hub { grid-template-columns: minmax(0, 1fr); }
+  .lateral {
+    position: fixed; top: 0; bottom: 0; left: 0; width: min(280px, 85vw); z-index: 40;
+    overflow-y: auto; transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s; box-shadow: none;
+  }
+  body.menu-open .lateral { transform: none; visibility: visible; transition-delay: 0s; box-shadow: 0 0 32px rgba(0, 0, 0, 0.3); }
+  .menu-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.4); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+  body.menu-open .menu-backdrop { opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lateral, .menu-backdrop { transition: none; }
+}
 @media (max-width: 980px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .aside { position: static; max-height: none; order: -1; }

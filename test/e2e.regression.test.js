@@ -32,11 +32,11 @@ after(async () => {
 const DESKTOP = { width: 1440, height: 900 };
 
 /** Abre o painel numa janela anônima e espera os cards aparecerem. */
-async function abrir({ aba } = {}) {
+async function abrir({ aba, viewport = DESKTOP } = {}) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
-  await page.setViewport(DESKTOP); // o hub (lateral + notícias + Ao vivo) é pensado para tela larga
+  await page.setViewport(viewport); // o hub (lateral + notícias + Ao vivo) é pensado para tela larga
   page.on('pageerror', (err) => (page.erros ||= []).push(err.message));
   await page.goto(p.url, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#sections .card');
@@ -47,6 +47,15 @@ async function abrir({ aba } = {}) {
   page.fechar = () => ctx.close();
   return page;
 }
+
+/** Espera o layout assentar: miniatura que falha se remove (onerror) e empurra o conteúdo. */
+const settled = (page) =>
+  page.waitForFunction(() => [...document.images].every((i) => i.complete));
+const lateralBox = (page) =>
+  page.$eval('#lateral', (e) => {
+    const r = e.getBoundingClientRect();
+    return { right: r.right, left: r.left, visible: getComputedStyle(e).visibility !== 'hidden' && r.width > 0 };
+  });
 
 const texts = (page, sel) => page.$$eval(sel, (els) => els.map((e) => e.textContent.trim()));
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
@@ -443,6 +452,55 @@ describe('interface', { skip }, () => {
       await page.waitForSelector('#sec-global-tecnologia');
       await page.waitForSelector(`${global}[aria-current="page"]`);
       assert.equal(await page.evaluate((s) => document.activeElement === document.querySelector(s), global), true);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('1920 px: cards não ficam mais estreitos que antes', async () => {
+    const page = await abrir({ viewport: { width: 1920, height: 1080 } });
+    try {
+      assert.ok((await page.$eval('#sections', (e) => e.getBoundingClientRect().width)) >= 904);
+      assert.equal((await lateralBox(page)).visible, true);
+      assert.equal(await page.$eval('#btn-menu', (e) => e.offsetParent === null), true);
+      const wrapOf = (sel) => page.$eval(sel, (e) => e.scrollWidth <= e.clientWidth);
+      assert.equal(await wrapOf('#lateral .side-group'), true);
+      // título "FEIRA DE NOTÍCIAS" e o ID ficam numa linha só
+      const head = await page.$eval('#lateral .side-head', (h) => h.getBoundingClientRect().height);
+      assert.ok(head < 30, String(head));
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('tela estreita: lateral vira gaveta pelo ☰', async () => {
+    const page = await abrir({ viewport: { width: 900, height: 900 } });
+    try {
+      await settled(page);
+      assert.ok((await lateralBox(page)).right <= 0);
+      const menu = await page.waitForSelector('#btn-menu');
+      await menu.click();
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right > 100);
+      assert.equal(await page.$eval('#btn-menu', (e) => e.getAttribute('aria-expanded')), 'true');
+      assert.equal((await lateralBox(page)).visible, true);
+      // Esc fecha
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right <= 0);
+      assert.equal(await page.$eval('#btn-menu', (e) => e.getAttribute('aria-expanded')), 'false');
+      // backdrop fecha
+      await (await page.$('#btn-menu')).click();
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right > 100);
+      await page.mouse.click(880, 450);
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right <= 0);
+      // navegar fecha
+      await (await page.$('#btn-menu')).click();
+      const global = await page.waitForSelector('#lateral a[href="#/noticias/global"]', { visible: true });
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right > 100);
+      await global.click();
+      await page.waitForFunction(() => document.querySelector('#lateral').getBoundingClientRect().right <= 0);
+      assert.ok(page.url().endsWith('#/noticias/global'), page.url());
+      assert.equal(await page.$eval('#btn-menu', (e) => e.getAttribute('aria-expanded')), 'false');
+      assert.deepEqual(page.erros || [], []);
     } finally {
       await page.fechar();
     }

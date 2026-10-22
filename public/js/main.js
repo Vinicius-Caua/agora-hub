@@ -19,6 +19,7 @@ import { useNavigation } from './hooks/useNavigation.js';
 import { useIds, useTheme } from './hooks/usePreferences.js';
 import { useQuotes } from './hooks/useQuotes.js';
 import { useReads } from './hooks/useReads.js';
+import { useMenu } from './hooks/useMenu.js';
 import { useRouter } from './hooks/useRouter.js';
 import { useSectionLang } from './hooks/useSectionLang.js';
 import { initPlayer, onPlayerChange } from './player/player.js';
@@ -90,6 +91,7 @@ function bindFilters() {
 function bindToolbar() {
   const ids = useIds();
   const theme = useTheme();
+  useMenu().bind();
   $('#btn-refresh').addEventListener('click', () => {
     feed.refresh();
     quotes.load();
