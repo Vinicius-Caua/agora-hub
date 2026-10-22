@@ -54,11 +54,17 @@ export function createCollectNews({ news, feeds, configFiles, pruneNews, retenti
     return { fresh, blocked };
   }
 
+  /** Lê o feed da fonte; se falhar, tenta os endereços de `alternativas` na ordem (o último erro vale). */
+  async function readWithFallback(fonte) {
+    const [first, ...rest] = [fonte.url, ...(fonte.alternativas || [])];
+    return rest.reduce((attempt, url) => attempt.catch(() => feeds.read(url)), feeds.read(first));
+  }
+
   async function collectSource(fonte, rules, index) {
     const started = now();
     const timing = () => ({ lastFetchAt: new Date().toISOString(), ms: now() - started });
     try {
-      const entries = await feeds.read(fonte.url);
+      const entries = await readWithFallback(fonte);
       const { fresh, blocked } = ingest(entries, fonte, rules, index);
       news.setSourceStatus(fonte.id, { ok: true, error: null, count: entries.length, blocked, ...timing() });
       return fresh;
