@@ -36,6 +36,7 @@ export const state = {
   connected: false,
   /** Feira de Estudos (Radar): carregada pelo hooks/useEstudos.js, sem atrasar as notícias. */
   estudos: {
+    aba: prefs.get('radar-aba', 'perfil'), // 'perfil' (Para você) | 'recentes' (Mais recentes)
     items: null, // null = ainda não carregou
     meta: null,
     error: null,

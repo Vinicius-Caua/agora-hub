@@ -420,7 +420,11 @@ describe('interface', { skip }, () => {
       assert.equal(await visivel('#feira-estudos'), true);
       await page.waitForSelector('#feira-estudos .est-head'); // carregou (sem fontes de estudo no teste: seções vazias)
       assert.match(await text(page, '#feira-estudos'), /EST-RADAR/);
+      assert.equal(await page.$eval('#feira-estudos .est-tab[aria-selected="true"]', (e) => e.textContent), 'Para você');
+      await page.click('#feira-estudos [data-aba="recentes"]');
+      await page.waitForSelector('#feira-estudos [data-aba="recentes"][aria-selected="true"]');
       assert.match(await text(page, '#feira-estudos'), /EST-PHP/);
+      assert.equal(await page.evaluate(() => localStorage.getItem('feira:radar-aba')), 'recentes', 'aba lembrada nas preferências');
       assert.ok(page.url().endsWith('#/estudos/radar'), page.url());
       for (const sel of ['#feira-noticias', '#btn-refresh', '#dateline', '#conn']) assert.equal(await visivel(sel), false, sel);
       for (const sel of ['#btn-ids', '#btn-theme']) assert.equal(await visivel(sel), true, sel);

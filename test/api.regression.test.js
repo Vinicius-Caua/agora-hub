@@ -256,6 +256,28 @@ describe('tempo real e arquivos', () => {
 });
 
 describe('Radar (Feira de Estudos)', () => {
+  test('feed traz score pelo perfil e agrupa a mesma história de duas fontes (líder = fonte de maior peso)', async () => {
+    const q = await startPainel({ estudos: true });
+    try {
+      const { items } = await waitFor(
+        async () => {
+          const { body } = await q.api('/api/estudos/feed');
+          return body.meta.fontes.every((f) => f.status) && !body.meta.fetching && body;
+        },
+        { what: 'a coleta de estudos' },
+      );
+      const drones = items.filter((i) => /drones/i.test(i.title) && i.sourceId.startsWith('teste-est-rss'));
+      assert.equal(drones.length, 2);
+      assert.equal(new Set(drones.map((i) => i.grupoId)).size, 1, 'mesmo grupo');
+      assert.equal(drones[0].grupoId, drones.find((i) => i.sourceId === 'teste-est-rss2').id, 'líder: fonte de peso 2');
+      const chips = items.find((i) => /chipmakers/i.test(i.title) && i.sourceId === 'teste-est-rss');
+      assert.ok(drones[0].score > chips.score, 'palavra do perfil e grupo pesam');
+      assert.ok(items.every((i) => typeof i.score === 'number' && i.grupoId));
+    } finally {
+      await q.stop();
+    }
+  });
+
   test('fontes Stack Exchange e CISA KEV coletam com status ok e aparecem no feed', async () => {
     const q = await startPainel({ estudos: true });
     try {
@@ -267,7 +289,7 @@ describe('Radar (Feira de Estudos)', () => {
         { what: 'a coleta de estudos' },
       );
       const status = Object.fromEntries(body.meta.fontes.map((f) => [f.id, f.status.ok]));
-      assert.deepEqual(status, { 'teste-est-rss': true, 'teste-se-php': true, 'teste-se-quebrada': false, 'teste-cisa-kev': true });
+      assert.deepEqual(status, { 'teste-est-rss': true, 'teste-est-rss2': true, 'teste-se-php': true, 'teste-se-quebrada': false, 'teste-cisa-kev': true });
       const quebrada = body.meta.fontes.find((f) => f.id === 'teste-se-quebrada');
       assert.match(quebrada.status.error, /resposta não é JSON/, 'corpo HTML não vira ok com 0 itens');
       const se = body.items.find((i) => i.sourceId === 'teste-se-php');

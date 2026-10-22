@@ -80,6 +80,8 @@ function feeds(base) {
       { title: 'Military drones guided by AI reshape the war in Ukraine', link: art('drones'), summary: 'Engineers adapt commercial hardware.', date: hoursAgo(1) },
       { title: 'Chipmakers rally as AI demand grows', link: art('chips'), summary: 'Nvidia and TSMC shares rise.', date: hoursAgo(4) },
     ]),
+    // Outro veículo, mesma história (título quase igual, endereço próprio): vira "também em" no Radar
+    'global-b': atom([{ title: 'Military drones guided by AI reshape war in Ukraine', link: `${base}/outro-veiculo/drones`, summary: 'Same story, another outlet.', date: hoursAgo(2) }]),
   };
 }
 
@@ -219,12 +221,20 @@ function writeFontes(dir, base) {
 function writeEstudosFontes(dir, base) {
   const fontes = [
     { id: 'teste-est-rss', nome: 'Blog Teste', familia: 'engenharia', tema: 'arquitetura', idioma: 'en', url: `${base}/rss/global` },
+    { id: 'teste-est-rss2', nome: 'Outro Blog', familia: 'engenharia', tema: 'arquitetura', idioma: 'en', peso: 2, url: `${base}/rss/global-b` },
     { id: 'teste-se-php', nome: 'Stack Overflow (php)', familia: 'comunidade', tema: 'php', tipo: 'stackexchange', idioma: 'en', url: `${base}/se/2.3/questions?order=desc&sort=votes&tagged=php&site=stackoverflow&pagesize=30` },
     { id: 'teste-se-quebrada', nome: 'SE quebrada', familia: 'comunidade', tema: 'php', tipo: 'stackexchange', idioma: 'en', url: `${base}/se/quebrada` },
     { id: 'teste-cisa-kev', nome: 'CISA KEV', familia: 'gov-seguranca', tema: 'seguranca', tipo: 'cisa-kev', idioma: 'en', url: `${base}/cisa/kev.json`, intervalMin: 360 },
   ];
   const file = path.join(dir, 'estudos-fontes.json');
   fs.writeFileSync(file, JSON.stringify({ fontes }));
+  return file;
+}
+
+/** Perfil de teste (opção `estudos`): drones e IA importam, chips não. */
+function writePerfil(dir) {
+  const file = path.join(dir, 'perfil.json');
+  fs.writeFileSync(file, JSON.stringify({ temas: { arquitetura: 1 }, palavras: { drones: 5 } }));
   return file;
 }
 
@@ -286,6 +296,7 @@ export async function startPainel(options = {}) {
     FETCH_TIMEOUT_MS: '3000',
     // sem `estudos`, o arquivo não existe: a Feira de Estudos fica sem fontes
     ESTUDOS_FONTES_FILE: options.estudos ? writeEstudosFontes(dir, ext.base) : path.join(dir, 'sem-fontes-de-estudo.json'),
+    PERFIL_FILE: options.estudos ? writePerfil(dir) : path.join(dir, 'sem-perfil.json'),
     IA_URL: '', // sem o container ia nos testes
     ...options.env,
   };

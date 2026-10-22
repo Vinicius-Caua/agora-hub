@@ -32,6 +32,7 @@ export const config = {
   iaUrl: serviceUrl(env.IA_URL, 'http://ia:5000'),
   // Feira de Estudos: fontes próprias e dias guardados (o intervalo é de cada fonte, no catálogo)
   estudosFontesFile: env.ESTUDOS_FONTES_FILE || path.join(ROOT, 'config', 'estudos-fontes.json'),
+  perfilFile: env.PERFIL_FILE || path.join(ROOT, 'config', 'perfil.json'),
   estudosRetentionDays: num(env.ESTUDOS_RETENTION_DAYS, 14),
   dataDir: env.DATA_DIR || path.join(ROOT, 'data'),
   fontesFile: env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),

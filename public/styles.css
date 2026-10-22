@@ -371,6 +371,12 @@ body.has-player .toasts { bottom: 90px; }
 .est-head h2 { margin: 0; font: 700 26px/1.1 var(--serif); }
 .est-head .dateline { margin-top: 6px; }
 .est-progress { flex: 1 0 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.est-tabs { display: flex; gap: 6px; padding: 8px 0 4px; border-bottom: 1px solid var(--line); }
+.est-tab { font: 600 14px/1 var(--sans, inherit); padding: 9px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: none; color: var(--muted); cursor: pointer; }
+.est-tab[aria-selected='true'] { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.est-also { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.est-also a { color: var(--ink-2); }
+.est-temas .is-off { cursor: default; }
 .est-ia { display: inline-flex; align-items: center; gap: 6px; }
 .est-ia i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .est-ia.on i { background: var(--t-verde); }

@@ -43,7 +43,7 @@ Uma "feira" é uma área do hub, com seu próprio conteúdo e subgrupos na barra
 - Node 22 + Express em `src/`, em camadas: `domain/` (regras puras) → `application/` (casos de uso, dependências injetadas) → `infrastructure/` (adaptadores) e `interface/` (HTTP, SSE, relógios). `server.js` só compõe.
 - Front-end em HTML/CSS/JS puro, sem build, em `public/js/`: `components/` (funções puras que devolvem HTML), `hooks/` (ações), `state/`, `views/`, `services/`, `player/`.
 - Código simples: funções pequenas, sem `if` aninhado, retorno cedo.
-- Configuração editável em `config/fontes.json`, `config/tags.json`, `config/filtros.json` e `config/cotacoes.json`. Esses arquivos são relidos a cada coleta (cotações: a cada consulta), sem precisar reiniciar.
+- Configuração editável em `config/fontes.json`, `config/tags.json`, `config/filtros.json`, `config/cotacoes.json` e `config/perfil.json` (pesos do Radar "Para você"). Esses arquivos são relidos a cada coleta (cotações: a cada consulta), sem precisar reiniciar.
 - Dados em JSON no volume Docker `feira-data` (nome real `feira-de-noticias-dashboard_feira-data`).
 - `npm test` roda os testes unitários e os de regressão (API contra serviços falsos e interface no Chrome headless). Rodar antes de cada commit.
 - Detalhes no README.md.

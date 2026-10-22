@@ -399,10 +399,45 @@ describe('lateral', () => {
       { ...item, id: 'd1', area: 'devops' },
       { ...item, id: 'x1', area: 'astrologia' },
     ];
-    const estudos = { items: itens, meta: { fontes: [] }, ia: { pronto: false }, open: new Set(), lessons: new Map(), views: new Map(), limits: {} };
+    const estudos = { items: itens, meta: { fontes: [] }, ia: { pronto: false }, open: new Set(), lessons: new Map(), views: new Map(), limits: {}, aba: 'recentes' };
     const html = StudiesHot({ sub: 'radar', estudos });
     for (const nome of ['PHP', 'Arquitetura', 'IA &amp; Claude', 'Azure', 'Segurança', 'Web', 'Dados', 'DevOps', 'Carreira', 'Geral']) assert.match(html, new RegExp(`<h2>${nome}</h2>`), nome);
     for (const uid of ['EST-PHP', 'EST-ARQ', 'EST-IA', 'EST-AZ', 'EST-GER', 'EST-SEG-01', 'EST-DEVOPS-01', 'EST-GER-01']) assert.match(html, new RegExp(uid), uid);
     assert.match(html, /<h2>Radar<\/h2>/);
+  });
+
+  describe('abas do Radar', () => {
+    const mk = (id, source, title, hours, score, extra = {}) => ({ ...item, id, sourceId: source, source, title, titlePt: undefined, idioma: 'pt', area: 'php', link: `https://${source}.dev/${id}`, publishedAt: new Date(Date.UTC(2026, 9, 22, 12 - hours)).toISOString(), score, grupoId: id, ...extra });
+    const items = [
+      mk('novo', 'Blog A', 'Notícia nova sem peso', 1, 0.5),
+      mk('quente', 'Blog B', 'Laravel quente de ontem', 20, 9),
+      mk('lider', 'Blog C', 'Mesma história', 5, 4),
+      mk('irmao1', 'Blog D', 'Mesma história outra fonte', 6, 3, { grupoId: 'lider' }),
+      mk('irmao2', 'Blog E', 'Mesma história terceira fonte', 7, 3, { grupoId: 'lider' }),
+    ];
+    const props = (aba) => ({ items, meta: { fontes: [] }, ia: { pronto: false }, open: new Set(), lessons: new Map(), views: new Map(), limits: {}, aba });
+    const order = (html) => [...html.matchAll(/class="card est-card" id="est-(\w+)"/g)].map((m) => m[1]);
+
+    test('Para você ordena pelo score e é a aba padrão; irmãos do grupo não viram card', () => {
+      assert.deepEqual(order(StudiesHot({ estudos: props('perfil') })), ['quente', 'lider', 'novo']);
+      assert.deepEqual(order(StudiesHot({ estudos: props(undefined) })), ['quente', 'lider', 'novo']);
+      assert.match(StudiesHot({ estudos: props('perfil') }), /EST-RADAR-01/);
+    });
+
+    test('Mais recentes ordena pela data, dentro de cada tema', () => {
+      assert.deepEqual(order(StudiesHot({ estudos: props('recentes') })), ['novo', 'lider', 'quente']);
+    });
+
+    test('as duas abas aparecem, com a escolhida marcada', () => {
+      const html = StudiesHot({ estudos: props('recentes') });
+      assert.match(html, /data-act="est-aba" data-aba="perfil" aria-selected="false">Para você</);
+      assert.match(html, /data-act="est-aba" data-aba="recentes" aria-selected="true">Mais recentes</);
+    });
+
+    test('card agrupado mostra o líder e "também em" com links; sem grupo, sem a linha', () => {
+      const html = StudiesHot({ estudos: props('perfil') });
+      assert.match(html, /também em: <a href="https:\/\/Blog D\.dev\/irmao1"[^>]*>Blog D<\/a>, <a href="https:\/\/Blog E\.dev\/irmao2"[^>]*>Blog E<\/a>/);
+      assert.equal(html.match(/também em/g).length, 1);
+    });
   });
 });

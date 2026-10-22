@@ -4,6 +4,8 @@
  * Quais fontes coletar em cada vez é do relógio do Radar (study-scheduler.js).
  */
 import { needsTranslation } from '../domain/news-item.js';
+import { scoreItem } from '../domain/relevance.js';
+import { groupStories } from '../domain/story-groups.js';
 import { intervalOf } from '../domain/study-source.js';
 
 const HOUR = 3600000;
@@ -13,7 +15,7 @@ const NOISE = [/\s*submitted by\s+\/u\/\S+\s*(\[link\])?\s*(\[(comments|comentá
 
 export const cleanSummary = (summary = '') => NOISE.reduce((s, re) => s.replace(re, ''), summary).trim();
 
-export function createStudies({ repo, collect, translateHeadlines = async () => 0, translator = { enabled: false }, readSources = () => [], retentionDays, now = Date.now, log = console.log }) {
+export function createStudies({ repo, collect, translateHeadlines = async () => 0, translator = { enabled: false }, readSources = () => [], readPerfil = () => ({}), retentionDays, now = Date.now, log = console.log }) {
   let current = null; // coleta (e disparo da tradução) em andamento
   let startedAt = null;
   let collecting = 0; // quantas fontes a coleta em andamento escolheu
@@ -26,6 +28,21 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
       .filter((item) => Date.parse(item.publishedAt) >= since)
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
       .map((item) => ({ ...item, summary: cleanSummary(item.summary) }));
+  }
+
+  /**
+   * Itens com `grupoId` (id do líder da mesma história em várias fontes) e `score` (relevância para o perfil).
+   * Perfil e pesos das fontes são relidos a cada pedido.
+   */
+  function ranked() {
+    const perfil = readPerfil();
+    const pesos = new Map(readSources().map((f) => [f.id, Number(f.peso) || 0]));
+    const weightOf = (item) => pesos.get(item.sourceId) || 0;
+    const t = now();
+    return groupStories(list(), { weightOf }).flatMap(({ lead, others }) => {
+      const members = [lead, ...others];
+      return members.map((item) => ({ ...item, grupoId: lead.id, score: scoreItem(item, perfil, { now: t, groupSize: members.length, sourceWeight: weightOf(item) }) }));
+    });
   }
 
   /** Fontes com o status da última coleta (para o painel de fontes da feira). */
@@ -130,5 +147,5 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     return item && { ...item, summary: cleanSummary(item.summary) };
   }
 
-  return { feed: () => ({ items: list(), meta: meta() }), meta, refresh, translatePending, find };
+  return { feed: () => ({ items: ranked(), meta: meta() }), meta, refresh, translatePending, find };
 }

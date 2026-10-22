@@ -31,23 +31,27 @@ export const langKeyOf = (item) => `estudos-${KNOWN_AREAS.has(item.area) ? item.
 
 const IA_HELP = 'Para ligar: rode "claude setup-token" no seu terminal, cole o token em CLAUDE_CODE_OAUTH_TOKEN no .env e suba o container ia.';
 
-/**
- * Intercala as fontes (o mais novo de cada uma, depois o segundo de cada…), para uma fonte
- * que publica muito (ex.: DEV) não tomar o tema inteiro. `items` já vem do mais novo ao mais antigo.
- */
-export function interleaveSources(items) {
-  const bySource = new Map();
-  for (const item of items) bySource.set(item.sourceId, [...(bySource.get(item.sourceId) || []), item]);
-  const queues = [...bySource.values()];
-  const out = [];
-  for (let round = 0; out.length < items.length; round++) for (const q of queues) if (q[round]) out.push(q[round]);
-  return out;
+export const ABAS = [
+  { id: 'perfil', nome: 'Para você' },
+  { id: 'recentes', nome: 'Mais recentes' },
+];
+export const abaOf = (estudos) => (ABAS.some((a) => a.id === estudos?.aba) ? estudos.aba : ABAS[0].id);
+
+const byDate = (a, b) => b.publishedAt.localeCompare(a.publishedAt);
+const byScore = (a, b) => (b.score || 0) - (a.score || 0) || byDate(a, b);
+
+/** A mesma história vem de várias fontes: um card (o líder) e os outros viram "também em". */
+export function groupedCards(items = []) {
+  const others = new Map();
+  for (const item of items) if (item.grupoId && item.grupoId !== item.id) others.set(item.grupoId, [...(others.get(item.grupoId) || []), item]);
+  const leads = items.filter((i) => !i.grupoId || i.grupoId === i.id);
+  return leads.map((lead) => ({ lead, also: others.get(lead.id) || [] }));
 }
 
-/** Itens por tema (tema desconhecido vai para Geral), com as fontes intercaladas. */
-export function groupByTema(items = []) {
+/** Líderes por tema (tema desconhecido vai para Geral), do mais novo ao mais antigo. */
+export function groupByTema(cards = []) {
   const known = new Set(TEMAS.map((t) => t.area));
-  return TEMAS.map((tema) => ({ ...tema, list: interleaveSources(items.filter((i) => (known.has(i.area) ? i.area : 'geral') === tema.area)) }));
+  return TEMAS.map((tema) => ({ ...tema, list: cards.filter((c) => (known.has(c.lead.area) ? c.lead.area : 'geral') === tema.area).sort((a, b) => byDate(a.lead, b.lead)) }));
 }
 
 function StudyButton({ ia, open }) {
@@ -60,9 +64,9 @@ function StudyButton({ ia, open }) {
 
 /**
  * Card de um item de estudo (mesmo visual do card de notícia).
- * props: item, uid, ia ({ pronto, motivo }), open, lesson (HTML do leitor), fetching
+ * props: item, uid, ia ({ pronto, motivo }), open, lesson (HTML do leitor), fetching, also (os outros itens da mesma história)
  */
-export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt' }) {
+export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt', also = [] }) {
   const summary = displaySummary(item, lang);
   const foreign = isForeign(item);
   const badge = { foreign, translated: foreign && lang === 'pt' && Boolean(item.titlePt), pending: foreign && lang === 'pt' && !item.titlePt, tag: langTag(item), act: 'est-card-lang' };
@@ -75,6 +79,7 @@ export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt' }
       <div class="card-meta">
         <time datetime="${item.publishedAt}" title="${fullDate(item.publishedAt)}">${timeAgo(item.publishedAt)}</time>
       </div>
+      ${when(also.length, () => `<p class="est-also">também em: ${also.map((o) => `<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.source)}</a>`).join(', ')}</p>`)}
     </div>
     <div class="card-actions">
       ${StudyButton({ ia, open })}
@@ -91,13 +96,34 @@ const langOf = (estudos) => estudos?.langOf || (() => 'pt');
 /** Idioma de um item: a escolha dele (`estudos.overrides`, id -> 'pt'|'orig'), senão a do tema. */
 export const itemLangOf = (estudos, item) => estudos?.overrides?.get(item.id) || langOf(estudos)(langKeyOf(item));
 
+/** Abas do Radar: ordem pelo seu perfil ou pela data. */
+function Tabs({ aba }) {
+  const tabs = ABAS.map((a) => `<button class="est-tab" role="tab" data-act="est-aba" data-aba="${a.id}" aria-selected="${a.id === aba}">${a.nome}</button>`).join('');
+  return `<div class="est-tabs" role="tablist" aria-label="Ordem do Radar">${tabs}</div>`;
+}
+
+/** "Para você": uma lista só, do que mais importa para o perfil (config/perfil.json). */
+function PerfilSection({ cards, rest, estudos }) {
+  return `
+  <section class="section" data-area="est-perfil" id="sec-est-radar">
+    <header class="section-head">
+      <span class="rule"></span>
+      <h2>Para você</h2>
+      <span class="count">${plural(cards.length + rest, 'história', 'histórias')}</span>
+      <span class="uid">EST-RADAR-LISTA</span>
+    </header>
+    ${cards.join('') || '<div class="empty">Nada no Radar nos últimos dias.</div>'}
+    ${when(rest > 0, `<div class="section-foot"><button class="btn small" data-act="est-more" data-area="perfil">Mostrar mais ${Math.min(rest, STUDY_PAGE)} de ${rest}</button></div>`)}
+  </section>`;
+}
+
 function TemaSection({ tema, cards, rest, estudos }) {
   return `
   <section class="section" data-area="est-${tema.area}" id="sec-${tema.uid.toLowerCase()}">
     <header class="section-head">
       <span class="rule"></span>
       <h2>${esc(tema.title)}</h2>
-      <span class="count">${plural(tema.list.length, 'item', 'itens')}</span>
+      <span class="count">${plural(tema.list.length, 'história', 'histórias')}</span>
       ${TranslatorButton({ key: `estudos-${tema.area}`, lang: langOf(estudos)(`estudos-${tema.area}`), act: 'est-lang' })}
       <span class="uid">${tema.uid}</span>
     </header>
@@ -127,11 +153,15 @@ const sourceRow = (f) => {
   return `<li class="${cls}"><i></i><span>${esc(f.nome)}</span><em>${sourceInfo(f)}</em></li>`;
 };
 
-function Aside({ grupos, meta }) {
+function Aside({ grupos, meta, jump }) {
   const fontes = meta?.fontes || [];
   const ok = fontes.filter((f) => f.status?.ok).length;
   const temas = grupos
-    .map((g) => `<li><a href="#sec-${g.uid.toLowerCase()}" data-act="est-jump" data-target="sec-${g.uid.toLowerCase()}"><span>${esc(g.title)}</span><em>${g.list.length}</em></a></li>`)
+    .map((g) => {
+      const inner = `<span>${esc(g.title)}</span><em>${g.list.length}</em>`;
+      const id = `sec-${g.uid.toLowerCase()}`;
+      return `<li>${jump ? `<a href="#${id}" data-act="est-jump" data-target="${id}">${inner}</a>` : `<a class="is-off">${inner}</a>`}</li>`; // os pulos só valem na aba com seções por tema
+    })
     .join('');
   return `
   <aside class="aside est-aside">
@@ -182,13 +212,13 @@ function Header({ estudos }) {
 }
 
 /** Card pronto para desenhar, com a lição se aberta. */
-export function studyCardHtml(estudos, item, uid, now = Date.now()) {
+export function studyCardHtml(estudos, item, uid, now = Date.now(), also = groupedCards(estudos.items).find((c) => c.lead.id === item.id)?.also || []) {
   const open = estudos.open.has(item.id);
   const entry = estudos.lessons.get(item.id);
   const view = estudos.views.get(item.id) || { hints: 0, solution: false, answers: {} };
   const seconds = entry?.started ? Math.round((now - entry.started) / 1000) : 0;
   const lesson = open ? Lesson({ uid, entry, view, seconds }) : '';
-  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: itemLangOf(estudos, item) });
+  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: itemLangOf(estudos, item), also });
 }
 
 /**
@@ -200,20 +230,36 @@ export function StudiesHot({ estudos }) {
     const msg = estudos?.error ? `Não foi possível carregar: ${esc(estudos.error)}` : 'Carregando o Radar…';
     return `<main class="wrap est"><section class="welcome"><span class="uid">EST-RADAR</span><h2>Radar</h2><p>${msg}</p></section></main>`;
   }
-  const grupos = groupByTema(estudos.items);
-  const sections = grupos
-    .map((tema) => {
-      const shown = tema.list.slice(0, estudos.limits[tema.area] || STUDY_PAGE);
-      const cards = shown.map((item, i) => studyCardHtml(estudos, item, `${tema.uid}-${pad(i + 1)}`)).join('');
-      return TemaSection({ tema, cards, rest: tema.list.length - shown.length, estudos });
-    })
-    .join('');
+  const aba = abaOf(estudos);
+  const cards = groupedCards(estudos.items);
+  const grupos = groupByTema(cards);
+  const body = aba === 'perfil' ? perfilBody(estudos, cards) : temasBody(estudos, grupos);
   return `
   <main class="wrap est">
     ${Header({ estudos })}
+    ${Tabs({ aba })}
     <div class="layout">
-      <div class="sections">${sections}</div>
-      ${Aside({ grupos, meta: estudos.meta })}
+      <div class="sections">${body}</div>
+      ${Aside({ grupos, meta: estudos.meta, jump: aba === 'recentes' })}
     </div>
   </main>`;
+}
+
+const cardOf = (estudos, { lead, also }, uid) => studyCardHtml(estudos, lead, uid, Date.now(), also);
+
+function perfilBody(estudos, cards) {
+  const ranked = [...cards].sort((a, b) => byScore(a.lead, b.lead));
+  const shown = ranked.slice(0, estudos.limits?.perfil || STUDY_PAGE);
+  const html = shown.map((c, i) => cardOf(estudos, c, `EST-RADAR-${pad(i + 1)}`));
+  return PerfilSection({ cards: html, rest: ranked.length - shown.length, estudos });
+}
+
+function temasBody(estudos, grupos) {
+  return grupos
+    .map((tema) => {
+      const shown = tema.list.slice(0, estudos.limits?.[tema.area] || STUDY_PAGE);
+      const cards = shown.map((c, i) => cardOf(estudos, c, `${tema.uid}-${pad(i + 1)}`)).join('');
+      return TemaSection({ tema, cards, rest: tema.list.length - shown.length, estudos });
+    })
+    .join('');
 }

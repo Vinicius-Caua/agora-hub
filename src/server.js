@@ -108,6 +108,7 @@ const studyReaders = createSerialHostFeedReader({
 const studies = createStudies({
   repo: estudosRepo,
   readSources: readEstudosSources,
+  readPerfil: estudosFiles.readPerfil, // relido a cada pedido do feed
   retentionDays: config.estudosRetentionDays,
   translator,
   translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias

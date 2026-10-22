@@ -3,8 +3,9 @@
  * e cuida das ações dos cards (Estudar isto, Atualizar, Mostrar mais) e da lição (dicas, solução, quiz).
  */
 import { toast } from '../components/Toast.js';
-import { STUDY_PAGE, itemLangOf, langKeyOf } from '../components/StudiesHot.js';
+import { STUDY_PAGE, abaOf, itemLangOf, langKeyOf } from '../components/StudiesHot.js';
 import { $, onAction } from '../core/dom.js';
+import { prefs } from '../core/prefs.js';
 import { api } from '../services/api.js';
 import { sectionLang, setSectionLang } from '../state/language.js';
 import { state } from '../state/state.js';
@@ -178,6 +179,11 @@ export function useEstudos() {
         const key = btn.dataset.key;
         setSectionLang(key, sectionLang(key) === 'pt' ? 'orig' : 'pt');
         clearOverrides(key);
+        renderEstudos();
+      },
+      'est-aba': (btn) => {
+        est.aba = abaOf({ aba: btn.dataset.aba });
+        prefs.set('radar-aba', est.aba);
         renderEstudos();
       },
       'est-card-lang': (btn) => toggleCardLang(cardId(btn)),

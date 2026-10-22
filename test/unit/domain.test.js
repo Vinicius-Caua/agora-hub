@@ -10,6 +10,8 @@ import { createQuote } from '../../src/domain/quote.js';
 import { createNewsItem, findDuplicateIds, mergeNewsItem, needsTranslation, pickImage } from '../../src/domain/news-item.js';
 import { createTagger } from '../../src/domain/tagger.js';
 import { stripHtml, truncate } from '../../src/domain/text.js';
+import { scoreItem } from '../../src/domain/relevance.js';
+import { groupStories } from '../../src/domain/story-groups.js';
 import { dueSources, forcedSources } from '../../src/domain/source-pacing.js';
 import { intervalOf, mergeStudySources, normalizeStudySource } from '../../src/domain/study-source.js';
 
@@ -241,5 +243,85 @@ describe('Radar: fontes e ritmo por fonte', () => {
       assert.ok(['pt', 'en'].includes(f.idioma), `${f.id}: idioma ${f.idioma}`);
     }
     for (const familia of FAMILIAS) assert.ok(fontes.some((f) => f.familia === familia), `família ${familia} sem fonte`);
+  });
+});
+
+describe('Radar: relevância (scoreItem)', () => {
+  const now = Date.parse('2026-10-22T12:00:00Z');
+  const daysAgo = (d) => new Date(now - d * 86400000).toISOString();
+  const perfil = { temas: { php: 3, geral: 0.5 }, palavras: { Laravel: 2, PHP: 2, arquitetura: 1.5 } };
+  const opts = { now, groupSize: 1, sourceWeight: 0 };
+
+  test('item recente de PHP/Laravel vence um genérico antigo', () => {
+    const quente = { title: 'Laravel 11 traz novidades para PHP', summary: '', area: 'php', publishedAt: daysAgo(0.5) };
+    const velho = { title: 'Dicas de produtividade', summary: '', area: 'geral', publishedAt: daysAgo(6) };
+    assert.ok(scoreItem(quente, perfil, opts) > scoreItem(velho, perfil, opts));
+  });
+
+  test('meia-vida: aos 3 dias a pontuação é exatamente a metade', () => {
+    const base = { title: 'Laravel', summary: '', area: 'php' };
+    const novo = scoreItem({ ...base, publishedAt: daysAgo(0) }, perfil, opts);
+    const tres = scoreItem({ ...base, publishedAt: daysAgo(3) }, perfil, opts);
+    assert.equal(tres, novo / 2);
+  });
+
+  test('palavras ignoram acento e caixa; siglas em maiúsculas casam só em maiúsculas', () => {
+    const at = (title) => scoreItem({ title, summary: '', area: 'x', publishedAt: daysAgo(0) }, perfil, opts);
+    assert.equal(at('Arquitetura limpa'), 1.5);
+    assert.equal(at('ARQUITETURA'), 1.5);
+    assert.equal(at('Novo PHP 8'), 2);
+    assert.equal(at('php é lento?'), 0);
+    assert.equal(at('Aprenda Laravel'), 2);
+    assert.equal(at('PHPUnit'), 0, 'palavra inteira');
+  });
+
+  test('grupo de várias fontes e peso da fonte somam', () => {
+    const it = { title: 'x', summary: '', area: 'x', publishedAt: daysAgo(0) };
+    assert.equal(scoreItem(it, perfil, { ...opts, groupSize: 4 }), 2);
+    assert.equal(scoreItem(it, perfil, { ...opts, sourceWeight: 1.5 }), 1.5);
+  });
+
+  test('sem perfil, não quebra', () => {
+    assert.equal(scoreItem({ title: 'a', summary: '', area: 'php', publishedAt: daysAgo(0) }, {}, opts), 0);
+  });
+});
+
+describe('Radar: mesma história (groupStories)', () => {
+  const now = Date.parse('2026-10-22T12:00:00Z');
+  const at = (h) => new Date(now - h * 3600000).toISOString();
+  const mk = (id, sourceId, title, h, extra = {}) => ({ id, sourceId, source: sourceId, title, link: `https://${sourceId}.dev/${id}`, publishedAt: at(h), ...extra });
+
+  test('títulos quase iguais de fontes diferentes viram um grupo; o líder é a fonte de maior peso', () => {
+    const items = [
+      mk('1', 'a', 'Laravel 12 released with new starter kits', 5),
+      mk('2', 'b', 'Laravel 12 is released with new starter kits!', 3),
+      mk('3', 'c', 'Completely unrelated Postgres tuning guide', 1),
+    ];
+    const peso = { a: 0, b: 2 };
+    const groups = groupStories(items, { now, weightOf: (i) => peso[i.sourceId] || 0 });
+    assert.equal(groups.length, 2);
+    const g = groups.find((x) => x.others.length);
+    assert.equal(g.lead.id, '2');
+    assert.deepEqual(g.others.map((i) => i.id), ['1']);
+  });
+
+  test('empate de peso: o mais antigo lidera', () => {
+    const items = [mk('2', 'b', 'Same story about event sourcing patterns', 3), mk('1', 'a', 'Same story about event sourcing patterns', 5)];
+    assert.equal(groupStories(items, { now })[0].lead.id, '1');
+  });
+
+  test('o mesmo título na mesma fonte não junta', () => {
+    const items = [mk('1', 'a', 'Same story about event sourcing patterns', 5), mk('2', 'a', 'Same story about event sourcing patterns', 3)];
+    assert.equal(groupStories(items, { now }).length, 2);
+  });
+
+  test('itens com 4 dias de diferença não juntam', () => {
+    const items = [mk('1', 'a', 'Same story about event sourcing patterns', 100), mk('2', 'b', 'Same story about event sourcing patterns', 4)];
+    assert.equal(groupStories(items, { now }).length, 2);
+  });
+
+  test('mesmo link normalizado junta, mesmo com títulos diferentes', () => {
+    const items = [mk('1', 'a', 'Titulo um', 5, { link: 'https://x.dev/post?utm_source=rss' }), mk('2', 'b', 'Outro texto bem diferente', 3, { link: 'https://x.dev/post' })];
+    assert.equal(groupStories(items, { now }).length, 1);
   });
 });
