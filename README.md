@@ -27,6 +27,8 @@ Painel pessoal de notícias. Ele junta veículos oficiais nacionais e globais, s
 
 O repositório é https://github.com/Vinicius-Caua/agora-hub (`~/Documentos/Programacao/Frontend/agora-hub`). Os containers são `agora-app`, `agora-tradutor` e `agora-voz`; os volumes mantêm os nomes antigos (`feira-de-noticias-dashboard_*`), então os dados de antes continuam valendo.
 
+> No `up`, o Compose avisa `volume … already exists but was created for project "feira-de-noticias-dashboard"`. É esperado e inofensivo: os volumes mantêm o nome antigo de propósito, para os dados sobreviverem à troca de nome.
+
 Requisitos: Docker com o plugin `compose`.
 
 ```bash

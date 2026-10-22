@@ -5,3 +5,5 @@ data
 test
 *.md
 *.bundle
+*.tgz
+backup-*

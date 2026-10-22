@@ -7,3 +7,7 @@ data/
 
 # mockups do brainstorming (Claude)
 .superpowers/
+
+# backups dos volumes (não vão para o GitHub nem para a imagem)
+*.tgz
+backup-*
