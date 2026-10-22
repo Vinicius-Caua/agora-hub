@@ -6,9 +6,10 @@ export function estudosRoutes({ studies, studyLesson, ia }) {
 
   router.get('/estudos/feed', (_req, res) => res.json(studies.feed()));
 
-  router.post('/estudos/refresh', async (_req, res) => {
-    const fresh = await studies.refresh('manual');
-    res.json({ novos: fresh.length, ...studies.feed() });
+  // A coleta é lenta (Reddit vai devagar): dispara em segundo plano e o front acompanha pelo feed.
+  router.post('/estudos/refresh', (_req, res) => {
+    const meta = studies.start('manual');
+    res.status(202).json({ started: true, meta });
   });
 
   router.get('/estudos/ia', async (_req, res) => res.json(await ia.status()));

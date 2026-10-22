@@ -3,7 +3,7 @@ import { fullDate, timeAgo } from '../core/format.js';
 import { ICON } from './icons.js';
 import { Tag } from './Tag.js';
 
-function LangBadge({ foreign, translated, lang, tag }) {
+export function LangBadge({ foreign, translated, lang, tag }) {
   if (!foreign) return '';
   const title = translated ? 'Traduzido automaticamente' : lang === 'pt' ? 'Tradução pendente' : 'Texto original';
   return `<span class="lang" title="${title}">${translated ? `${tag}→PT` : tag}</span>`;

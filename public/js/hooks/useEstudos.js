@@ -6,10 +6,14 @@ import { toast } from '../components/Toast.js';
 import { STUDY_PAGE } from '../components/StudiesHot.js';
 import { $, onAction } from '../core/dom.js';
 import { api } from '../services/api.js';
+import { sectionLang, setSectionLang } from '../state/language.js';
 import { state } from '../state/state.js';
 import { renderEstudos, renderSidebar, rerenderStudyCard } from '../views/render.js';
 
 const TICK_MS = 1000;
+const POLL_MS = 5000;
+const POLL_CAP_MS = 6 * 60 * 1000; // depois disso, desiste de acompanhar (a coleta segue no servidor)
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function useEstudos() {
   const est = state.estudos;
@@ -37,28 +41,80 @@ export function useEstudos() {
     est.error = null;
   }
 
-  /** Carrega uma vez (as chamadas seguintes reaproveitam). */
+  /** Muda quando algo visível muda (itens, traduções, andamento da coleta): evita redesenhar à toa. */
+  const signature = () => {
+    const m = est.meta || {};
+    const translated = (est.items || []).filter((i) => i.titlePt).length;
+    const done = (m.fontes || []).filter((f) => f.status?.lastFetchAt).map((f) => f.status.lastFetchAt).join();
+    return [est.items?.length, translated, m.fetching, m.translating, m.pendingTranslation, m.lastFetchAt, done].join('|');
+  };
+
+  const active = (meta) => Boolean(meta?.fetching || meta?.translating);
+
+  /**
+   * Acompanha a coleta pelo feed, de 5 em 5 s, até ela (e a tradução) acabar ou estourar o teto.
+   * Só existe um laço por vez: `polling` guarda o laço em andamento.
+   */
+  let polling = null;
+  async function pollLoop() {
+    const before = new Set((est.items || []).map((i) => i.id));
+    const started = Date.now();
+    let announced = false;
+    est.gaveUp = false;
+    while (active(est.meta)) {
+      if (Date.now() - started > POLL_CAP_MS) {
+        est.gaveUp = true;
+        return redraw();
+      }
+      await wait(POLL_MS);
+      const sig = signature();
+      try {
+        const data = await api.estudos();
+        Object.assign(est, { items: data.items, meta: data.meta });
+      } catch {
+        continue; // servidor ocupado ou reiniciando: tenta de novo no próximo ciclo
+      }
+      if (!est.meta.fetching && !announced) {
+        announced = true;
+        const novos = est.items.filter((i) => !before.has(i.id)).length;
+        toast(novos ? `${novos} ${novos === 1 ? 'novo item' : 'novos itens'} de estudo` : 'Nada novo nas fontes de estudo');
+      }
+      if (signature() !== sig) redraw();
+    }
+    redraw();
+  }
+
+  function watch() {
+    polling ||= pollLoop()
+      .catch(() => {})
+      .finally(() => (polling = null));
+  }
+
+  /** Carrega uma vez (as chamadas seguintes reaproveitam). Se a coleta está rodando, passa a acompanhá-la. */
   function load() {
     loading ||= loadFeed()
       .catch((e) => (est.error = e.message))
-      .finally(redraw);
+      .finally(() => {
+        redraw();
+        if (active(est.meta)) watch();
+      });
     return loading;
   }
 
   async function refresh() {
-    if (est.refreshing) return;
+    if (est.refreshing || polling) return;
     est.refreshing = true;
     redraw();
     try {
       const data = await api.estudosRefresh();
-      Object.assign(est, { items: data.items, meta: data.meta });
+      est.meta = data.meta;
       await loadIa();
-      toast(data.novos ? `${data.novos} novos itens de estudo` : 'Nada novo nas fontes de estudo');
     } catch (e) {
       toast(`Não foi possível atualizar: ${e.message}`);
     }
     est.refreshing = false;
     redraw();
+    if (active(est.meta)) watch();
   }
 
   /** Atualiza o "há X s" das lições sendo geradas. */
@@ -104,6 +160,11 @@ export function useEstudos() {
   function bind() {
     onAction($('.hub'), {
       'est-refresh': refresh,
+      'est-lang': (btn) => {
+        const key = btn.dataset.key;
+        setSectionLang(key, sectionLang(key) === 'pt' ? 'orig' : 'pt');
+        renderEstudos();
+      },
       'est-study': (btn) => study(cardId(btn)),
       'est-study-retry': (btn) => generate(cardId(btn)),
       'est-hint': (btn) => changeView(cardId(btn), (v) => v.hints++),

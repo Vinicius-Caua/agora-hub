@@ -161,8 +161,11 @@ function drawView(feira, el, force = false) {
   const sub = state.subs[feira.id];
   if (!feira.view || (!force && el.dataset.sub === String(sub))) return;
   el.dataset.sub = String(sub);
-  el.innerHTML = feira.view({ sub, estudos: state.estudos });
+  el.innerHTML = feira.view({ sub, estudos: estudosProps() });
 }
+
+/** Estado de Estudos para as views, com o idioma da seção (preferência) ligado. */
+const estudosProps = () => ({ ...state.estudos, langOf: sectionLang });
 
 /** Redesenha a Feira de Estudos (dados novos). Escondida, só fica marcada para desenhar ao abrir. */
 export function renderEstudos() {
@@ -178,7 +181,7 @@ export function rerenderStudyCard(id) {
   const item = state.estudos.items?.find((i) => i.id === id);
   if (!el || !item) return;
   const uid = $('.card-top .uid', el)?.textContent || '';
-  el.replaceWith(toElement(studyCardHtml(state.estudos, item, uid)));
+  el.replaceWith(toElement(studyCardHtml(estudosProps(), item, uid)));
 }
 
 function showFeira(feira) {

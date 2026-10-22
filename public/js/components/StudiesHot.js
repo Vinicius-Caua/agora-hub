@@ -1,7 +1,10 @@
 import { esc, when } from '../core/html.js';
 import { fullDate, pad, plural, timeAgo } from '../core/format.js';
 import { ICON } from './icons.js';
+import { isForeign, langTag, displayTitle, displaySummary } from '../state/selectors.js';
+import { LangBadge } from './Card.js';
 import { Lesson } from './Lesson.js';
+import { TranslatorButton } from './Section.js';
 
 /** Temas da Feira de Estudos, na ordem da tela, com o prefixo do ID visível. */
 export const TEMAS = [
@@ -13,6 +16,10 @@ export const TEMAS = [
 ];
 
 export const STUDY_PAGE = 8;
+
+const KNOWN_AREAS = new Set(TEMAS.map((t) => t.area));
+/** Chave da seção (tema) de um item, para o idioma (`idioma:estudos-<tema>` nas preferências). */
+export const langKeyOf = (item) => `estudos-${KNOWN_AREAS.has(item.area) ? item.area : 'geral'}`;
 
 const IA_HELP = 'Para ligar: rode "claude setup-token" no seu terminal, cole o token em CLAUDE_CODE_OAUTH_TOKEN no .env e suba o container ia.';
 
@@ -47,16 +54,18 @@ function StudyButton({ ia, open }) {
  * Card de um item de estudo (mesmo visual do card de notícia).
  * props: item, uid, ia ({ pronto, motivo }), open, lesson (HTML do leitor), fetching
  */
-export function StudyCard({ item, uid, ia, open, lesson, fetching }) {
+export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt' }) {
+  const summary = displaySummary(item, lang);
+  const badge = { foreign: isForeign(item), translated: lang === 'pt' && Boolean(item.titlePt), lang, tag: langTag(item) };
   return `
   <article class="card est-card" id="est-${item.id}" data-id="${item.id}">
     <div class="card-top"><span class="tag">${esc(item.source)}</span><span class="uid">${uid}</span></div>
     <div class="card-main">
-      <h3 class="card-title"><a href="${esc(item.link)}" target="_blank" rel="noopener">${esc(item.title)}</a></h3>
-      ${when(item.summary, () => `<p class="card-summary">${esc(item.summary)}</p>`)}
+      <h3 class="card-title"><a href="${esc(item.link)}" target="_blank" rel="noopener">${esc(displayTitle(item, lang))}</a></h3>
+      ${when(summary, () => `<p class="card-summary">${esc(summary)}</p>`)}
       <div class="card-meta">
         <time datetime="${item.publishedAt}" title="${fullDate(item.publishedAt)}">${timeAgo(item.publishedAt)}</time>
-        <span class="lang">${esc((item.idioma || 'en').toUpperCase())}</span>
+        ${LangBadge(badge)}
       </div>
     </div>
     <div class="card-actions">
@@ -68,13 +77,17 @@ export function StudyCard({ item, uid, ia, open, lesson, fetching }) {
   </article>`;
 }
 
-function TemaSection({ tema, cards, rest }) {
+/** O idioma vem de fora (`estudos.langOf`, ligado em views/render.js): o componente fica puro. */
+const langOf = (estudos) => estudos?.langOf || (() => 'pt');
+
+function TemaSection({ tema, cards, rest, estudos }) {
   return `
   <section class="section" data-area="est-${tema.area}" id="sec-${tema.uid.toLowerCase()}">
     <header class="section-head">
       <span class="rule"></span>
       <h2>${esc(tema.title)}</h2>
       <span class="count">${plural(tema.list.length, 'item', 'itens')}</span>
+      ${TranslatorButton({ key: `estudos-${tema.area}`, lang: langOf(estudos)(`estudos-${tema.area}`), act: 'est-lang' })}
       <span class="uid">${tema.uid}</span>
     </header>
     ${cards || '<div class="empty">Nada em alta neste tema nos últimos dias.</div>'}
@@ -82,11 +95,23 @@ function TemaSection({ tema, cards, rest }) {
   </section>`;
 }
 
-const sourceRow = (f) => {
+const hhmm = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** Texto do status de uma fonte. Reddit limitado (429): mantém a última contagem boa e diz quando tenta de novo. */
+export function sourceInfo(f, intervalMin = 30) {
   const s = f.status;
-  const cls = s && !s.ok ? 'err' : '';
-  const info = !s ? 'aguardando' : s.ok ? `${s.count} itens` : esc(s.error);
-  return `<li class="${cls}"><i></i><span>${esc(f.nome)}</span><em>${info}</em></li>`;
+  if (!s) return 'aguardando';
+  if (s.ok) return `${s.count} itens`;
+  if (!/HTTP 429/.test(s.error || '')) return esc(s.error);
+  const retry = hhmm(Date.parse(s.lastFetchAt) + intervalMin * 60000);
+  return `${f.kept ? `${f.kept} itens · ` : ''}Reddit limitou, tenta de novo às ${retry}`;
+}
+
+const sourceRow = (f, intervalMin) => {
+  const s = f.status;
+  const limited = s && !s.ok && /HTTP 429/.test(s.error || '');
+  const cls = s && !s.ok ? (limited && f.kept ? 'warn' : 'err') : '';
+  return `<li class="${cls}"><i></i><span>${esc(f.nome)}</span><em>${sourceInfo(f, intervalMin)}</em></li>`;
 };
 
 function Aside({ grupos, meta }) {
@@ -103,13 +128,31 @@ function Aside({ grupos, meta }) {
     </section>
     <section class="panel">
       <div class="panel-head"><h2>Fontes</h2><span class="src-health">${ok} de ${fontes.length} ok</span><span class="uid">EST-FONTES</span></div>
-      <ul class="src-list">${fontes.map(sourceRow).join('')}</ul>
+      <ul class="src-list">${fontes.map((f) => sourceRow(f, meta?.intervalMin)).join('')}</ul>
     </section>
   </aside>`;
 }
 
+/** Texto honesto do que está acontecendo agora (coleta lenta, tradução em lotes). */
+export function progressNote(estudos) {
+  const meta = estudos.meta;
+  if (estudos.gaveUp) return 'A coleta está demorando; os itens aparecem quando terminar.';
+  if (meta?.fetching) {
+    const fontes = meta.fontes || [];
+    const since = Date.parse(meta.startedAt);
+    const done = fontes.filter((f) => Date.parse(f.status?.lastFetchAt) >= since).length;
+    const count = since && fontes.length ? ` · ${done} de ${fontes.length} fontes` : '';
+    return `Coletando fontes de estudo… (o Reddit vai devagar para não ser bloqueado)${count}`;
+  }
+  if (meta?.translating && meta.pendingTranslation) return `Traduzindo títulos… ${plural(meta.pendingTranslation, 'item restante', 'itens restantes')}`;
+  return '';
+}
+
+const busy = (estudos) => (estudos.meta?.fetching && !estudos.gaveUp) || estudos.refreshing;
+
 function Header({ estudos }) {
   const { meta, ia, items } = estudos;
+  const note = progressNote(estudos);
   const last = meta?.lastFetchAt ? `atualizado ${timeAgo(meta.lastFetchAt)}` : 'primeira coleta em andamento';
   const iaNote = ia?.pronto ? 'Claude pronto para gerar lições' : `Lições desligadas: ${esc(ia?.motivo || 'verificando a IA…')}`;
   return `
@@ -118,8 +161,9 @@ function Header({ estudos }) {
       <h2>Em alta</h2>
       <p class="dateline">${plural(items?.length || 0, 'item', 'itens')} dos últimos ${meta?.retentionDays || 14} dias <span class="dot-sep"></span> ${last} <span class="dot-sep"></span> <span class="est-ia ${ia?.pronto ? 'on' : ''}" title="${esc(ia?.pronto ? '' : IA_HELP)}"><i></i>${iaNote}</span></p>
     </div>
-    <button class="btn primary ${meta?.fetching || estudos.refreshing ? 'is-busy' : ''}" data-act="est-refresh">${ICON.refresh}Atualizar</button>
+    <button class="btn primary ${busy(estudos) ? 'is-busy' : ''}" data-act="est-refresh">${ICON.refresh}Atualizar</button>
     <span class="uid">EST-ALTA</span>
+    ${when(note, () => `<p class="est-progress" role="status">${esc(note)}</p>`)}
   </header>`;
 }
 
@@ -130,7 +174,7 @@ export function studyCardHtml(estudos, item, uid, now = Date.now()) {
   const view = estudos.views.get(item.id) || { hints: 0, solution: false, answers: {} };
   const seconds = entry?.started ? Math.round((now - entry.started) / 1000) : 0;
   const lesson = open ? Lesson({ uid, entry, view, seconds }) : '';
-  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: estudos.meta?.fetching || estudos.refreshing });
+  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: langOf(estudos)(langKeyOf(item)) });
 }
 
 /**
@@ -147,7 +191,7 @@ export function StudiesHot({ estudos }) {
     .map((tema) => {
       const shown = tema.list.slice(0, estudos.limits[tema.area] || STUDY_PAGE);
       const cards = shown.map((item, i) => studyCardHtml(estudos, item, `${tema.uid}-${pad(i + 1)}`)).join('');
-      return TemaSection({ tema, cards, rest: tema.list.length - shown.length });
+      return TemaSection({ tema, cards, rest: tema.list.length - shown.length, estudos });
     })
     .join('');
   return `

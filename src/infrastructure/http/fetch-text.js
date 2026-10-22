@@ -27,7 +27,11 @@ export function createTextFetcher({ userAgent, timeoutMs }) {
       signal: AbortSignal.timeout(timeout),
       headers: { 'User-Agent': userAgent, Accept: accept, 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8' },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.retryAfterSec = Number(res.headers.get('retry-after') ?? res.headers.get('x-ratelimit-reset')) || null; // limite de pedidos
+      throw err;
+    }
     const buf = Buffer.from(await res.arrayBuffer());
     return { text: decode(buf, detectCharset(res.headers.get('content-type'), buf)), finalUrl: res.url || url };
   };

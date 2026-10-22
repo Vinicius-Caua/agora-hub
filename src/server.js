@@ -86,13 +86,19 @@ const estudosFiles = createConfigFiles({ ...config, fontesFile: config.estudosFo
 const noFiles = { has: () => false, remove: () => {} }; // estudos não têm favoritos, matérias nem lidas
 const pruneEstudos = createPruneNews({ news: estudosRepo, favorites: noFiles, articles: noFiles, reads: noFiles, retentionDays: config.estudosRetentionDays });
 const readEstudosSources = () => (fs.existsSync(config.estudosFontesFile) ? estudosFiles.readSources() : []);
+const REDDIT_FRESH_MS = { manual: 30 * 60000, relógio: 2 * 3600000, início: 2 * 3600000 }; // Reddit: top da semana muda devagar
+let redditFreshMs = REDDIT_FRESH_MS.relógio;
 const studies = createStudies({
+  onStart: (reason) => (redditFreshMs = REDDIT_FRESH_MS[reason] ?? REDDIT_FRESH_MS.relógio),
+  intervalMin: config.estudosIntervalMin,
   repo: estudosRepo,
   readSources: readEstudosSources,
   retentionDays: config.estudosRetentionDays,
+  translator,
+  translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias
   collect: createCollectNews({
     news: estudosRepo,
-    feeds: createSerialHostFeedReader({ feeds, hosts: ['reddit.com'], gapMs: 10000 }), // Reddit: um por vez, com folga (429)
+    feeds: createSerialHostFeedReader({ feeds, hosts: ['reddit.com'], gapMs: 15000, freshMs: () => redditFreshMs }), // Reddit: um por vez, com folga (429)
     configFiles: { ...estudosFiles, readSources: readEstudosSources },
     pruneNews: pruneEstudos,
     retentionDays: config.estudosRetentionDays,

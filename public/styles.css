@@ -319,6 +319,7 @@ a.side-title:hover, a.side-title[aria-current='page'] { color: var(--ink); backg
 .src-list li { display: flex; gap: 8px; padding: 4px 14px; align-items: baseline; }
 .src-list li i { width: 7px; height: 7px; border-radius: 50%; background: var(--t-verde); flex: none; transform: translateY(-1px); }
 .src-list li.err i { background: var(--t-vermelho); }
+.src-list li.warn i { background: var(--t-ambar); }
 .src-list li span { flex: 1; min-width: 0; }
 .src-list li em { color: var(--muted); font-style: normal; font-size: 11.5px; }
 
@@ -358,6 +359,7 @@ body.has-player .toasts { bottom: 90px; }
 .est-head > div { margin-right: auto; min-width: 0; }
 .est-head h2 { margin: 0; font: 700 26px/1.1 var(--serif); }
 .est-head .dateline { margin-top: 6px; }
+.est-progress { flex: 1 0 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 .est-ia { display: inline-flex; align-items: center; gap: 6px; }
 .est-ia i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .est-ia.on i { background: var(--t-verde); }

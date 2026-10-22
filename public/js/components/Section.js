@@ -2,10 +2,10 @@ import { esc, when } from '../core/html.js';
 import { plural } from '../core/format.js';
 import { ICON } from './icons.js';
 
-function TranslatorButton({ key, lang }) {
+export function TranslatorButton({ key, lang, act = 'lang' }) {
   const on = lang === 'pt';
   const title = on ? 'Mostrando traduzido. Clique para ver no idioma original.' : 'Mostrando o original. Clique para traduzir.';
-  return `<button class="btn small" data-act="lang" data-key="${key}" aria-pressed="${on}" title="${title}">${ICON.lang}Tradutor</button>`;
+  return `<button class="btn small" data-act="${act}" data-key="${key}" aria-pressed="${on}" title="${title}">${ICON.lang}Tradutor</button>`;
 }
 
 /** Pede um segundo clique antes de marcar a seção inteira (evita marcar dezenas sem querer). */
