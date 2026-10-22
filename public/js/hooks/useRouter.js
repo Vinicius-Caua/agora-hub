@@ -15,12 +15,25 @@ function canonicalize(route) {
 }
 
 export function useRouter({ navigation }) {
+  const scrolls = {}; // feira -> rolagem ao sair dela
+
+  /**
+   * Esconder uma feira encurta a página e zera a rolagem; ao voltar, ela é devolvida.
+   * Síncrono: o scrollIntoView do goToItem, que vem depois, ainda manda.
+   */
+  function switchFeira(feira) {
+    if (feira === state.feira) return renderFeira();
+    scrolls[state.feira] = scrollY;
+    state.feira = feira;
+    renderFeira();
+    scrollTo(0, scrolls[feira] ?? 0);
+  }
+
   /** Troca de feira só esconde/mostra: o conteúdo só é redesenhado se o subgrupo mudar. */
   function apply(route, render = true) {
     const subChanged = route.sub !== state.subs[route.feira];
-    state.feira = route.feira;
     if (route.sub) navigation.select(route.feira, route.sub, render && subChanged);
-    renderFeira();
+    switchFeira(route.feira);
     renderSidebar();
   }
 
@@ -38,6 +51,7 @@ export function useRouter({ navigation }) {
   }
 
   function start() {
+    history.scrollRestoration = 'manual'; // a rolagem de cada feira é devolvida por switchFeira
     const route = fromAddress();
     canonicalize(route);
     apply(route, false); // os dados ainda não chegaram; init() desenha depois

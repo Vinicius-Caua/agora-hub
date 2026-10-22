@@ -428,6 +428,37 @@ describe('interface', { skip }, () => {
     }
   });
 
+  test('ida e volta para Estudos devolve a rolagem das notícias (lateral e voltar)', async () => {
+    const page = await abrir();
+    try {
+      await settled(page);
+      await page.$eval('#sections', (e) => (e.style.minHeight = '5000px')); // página alta o bastante para rolar
+      const rolar = async (y) => {
+        await page.evaluate((v) => scrollTo(0, v), y);
+        await page.waitForFunction((v) => Math.abs(scrollY - v) <= 1, {}, y);
+      };
+      const perto = (y) => page.waitForFunction((v) => Math.abs(scrollY - v) <= 4, { timeout: 2000 }, y).then(() => true, () => false);
+
+      await rolar(1500);
+      await page.click('#lateral a[href="#/estudos"]');
+      await page.waitForSelector('#feira-noticias[hidden]');
+      await page.click('#lateral a[href="#/noticias/nacional"]');
+      await page.waitForSelector('#feira-noticias:not([hidden])');
+      assert.ok(await perto(1500), `pela lateral: scrollY ${await page.evaluate(() => scrollY)}`);
+
+      await rolar(2200);
+      await page.click('#lateral a[href="#/estudos"]');
+      await page.waitForSelector('#feira-noticias[hidden]');
+      await page.goBack();
+      await page.waitForSelector('#feira-noticias:not([hidden])');
+      assert.ok(page.url().endsWith('#/noticias/nacional'), page.url());
+      assert.ok(await perto(2200), `pelo voltar: scrollY ${await page.evaluate(() => scrollY)}`);
+      assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
+
   test('aba salva e endereço sobrevivem ao F5', async () => {
     const page = await abrir({ aba: 'favoritos' });
     try {
