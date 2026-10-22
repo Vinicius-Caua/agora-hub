@@ -1,0 +1,6 @@
+{
+  "name": "agora-ia",
+  "private": true,
+  "type": "module",
+  "description": "Container ia: Claude Code (-p) atrás de um HTTP mínimo, sem dependências."
+}

@@ -19,5 +19,9 @@ export const api = {
   markRead: (ids) => request('/api/reads', { method: 'PUT', body: JSON.stringify({ ids }) }),
   unmarkRead: (id) => request(`/api/reads/${id}`, { method: 'DELETE' }),
   quotes: () => request('/api/quotes'),
+  estudos: () => request('/api/estudos/feed'),
+  estudosRefresh: () => post('/api/estudos/refresh'),
+  estudosIa: () => request('/api/estudos/ia'),
+  licao: (id) => post(`/api/estudos/licao/${id}`),
   setFavorite: (id, on) => request(`/api/favorites/${id}`, { method: on ? 'PUT' : 'DELETE' }),
 };

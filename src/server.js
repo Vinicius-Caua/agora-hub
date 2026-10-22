@@ -17,6 +17,10 @@ import { createReadArticle } from './application/read-article.js';
 import { createReads } from './application/reads.js';
 import { createTranslateArticle } from './application/translate-article.js';
 import { createTranslateHeadlines } from './application/translate-headlines.js';
+import { createStudies } from './application/studies.js';
+import { createStudyLesson } from './application/study-lesson.js';
+import { createClaudeIaClient } from './infrastructure/ai/claude-ia-client.js';
+import { createSerialHostFeedReader } from './infrastructure/feeds/serial-host-feed-reader.js';
 import { createArticleExtractor } from './infrastructure/articles/readability-extractor.js';
 import { createConfigFiles } from './infrastructure/config/config-files.js';
 import { config } from './infrastructure/config/env.js';
@@ -32,6 +36,8 @@ import { createLibreTranslate } from './infrastructure/translation/libretranslat
 import { createHttpApp } from './interface/http/app.js';
 import { createSseHub } from './interface/http/sse-hub.js';
 import { startScheduler } from './interface/scheduler.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /* ------------------------------ infraestrutura ------------------------------ */
 
@@ -70,6 +76,32 @@ const newsroom = createNewsroom({
   status: panelStatus,
 });
 
+/* ----------------------------- Feira de Estudos ----------------------------- */
+// Store, fontes e coleta próprios: estudos e notícias nunca se misturam. Tags e filtros são os mesmos.
+
+const estudosDir = path.join(config.dataDir, 'estudos');
+fs.mkdirSync(estudosDir, { recursive: true });
+const estudosRepo = createNewsRepository(estudosDir);
+const estudosFiles = createConfigFiles({ ...config, fontesFile: config.estudosFontesFile });
+const noFiles = { has: () => false, remove: () => {} }; // estudos não têm favoritos, matérias nem lidas
+const pruneEstudos = createPruneNews({ news: estudosRepo, favorites: noFiles, articles: noFiles, reads: noFiles, retentionDays: config.estudosRetentionDays });
+const readEstudosSources = () => (fs.existsSync(config.estudosFontesFile) ? estudosFiles.readSources() : []);
+const studies = createStudies({
+  repo: estudosRepo,
+  readSources: readEstudosSources,
+  retentionDays: config.estudosRetentionDays,
+  collect: createCollectNews({
+    news: estudosRepo,
+    feeds: createSerialHostFeedReader({ feeds, hosts: ['reddit.com'], gapMs: 10000 }), // Reddit: um por vez, com folga (429)
+    configFiles: { ...estudosFiles, readSources: readEstudosSources },
+    pruneNews: pruneEstudos,
+    retentionDays: config.estudosRetentionDays,
+    concurrency: config.fetchConcurrency,
+  }),
+});
+const ia = createClaudeIaClient({ url: config.iaUrl });
+const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find });
+
 const app = createHttpApp({
   publicDir: config.publicDir,
   hub,
@@ -86,6 +118,9 @@ const app = createHttpApp({
   favorites: createFavorites({ favorites: favoritesRepo, news, articles, readArticle }),
   reads: createReads({ reads: readsRepo, news, favorites: favoritesRepo }),
   getQuotes: createGetQuotes({ configFiles, market, ttlMs: config.cotacoesCacheMin * 60000 }),
+  studies,
+  studyLesson,
+  ia,
 });
 
 /* ---------------------------------- início ---------------------------------- */
@@ -94,7 +129,10 @@ app.listen(config.port, () => {
   console.log(`Ágora rodando em http://localhost:${config.port}`);
   pruneNews();
   setTimeout(() => newsroom.refresh('início'), 1000);
+  setTimeout(() => studies.refresh('início'), 3000);
 });
+
+setInterval(() => studies.refresh('relógio'), config.estudosIntervalMin * 60000);
 
 startScheduler({ newsroom, news, hub, ...config });
 
@@ -103,6 +141,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     news.flush();
     favoritesRepo.flush();
     readsRepo.flush();
+    estudosRepo.flush();
     process.exit(0);
   });
 }

@@ -247,6 +247,8 @@ export async function startPainel(options = {}) {
     COTACOES_FILE: writeCotacoes(dir),
     EDITION_TIME: '24:00', // nunca dispara sozinha durante o teste
     FETCH_TIMEOUT_MS: '3000',
+    ESTUDOS_FONTES_FILE: path.join(dir, 'sem-fontes-de-estudo.json'), // não existe: a Feira de Estudos não sai para a rede
+    IA_URL: '', // sem o container ia nos testes
     ...options.env,
   };
   fs.mkdirSync(env.DATA_DIR, { recursive: true });

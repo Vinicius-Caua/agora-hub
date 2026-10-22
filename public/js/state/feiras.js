@@ -6,10 +6,10 @@
  *   id, nome, uid       endereço (#/<id>), título na lateral e ID visível
  *   subgrupos           [{ id, nome, count?(state) }]; vazio = o título da feira é o link
  *   pref?               chave da preferência que guarda o último subgrupo aberto
- *   view?(props)        componente que desenha o conteúdo ({ sub }); sem view = HTML fixo no index.html
+ *   view?(props)        componente que desenha o conteúdo ({ sub, estudos }); sem view = HTML fixo no index.html
  *   emBreve?            marca "em breve" na lateral
  */
-import { StudiesWelcome } from '../components/StudiesWelcome.js';
+import { StudiesHot } from '../components/StudiesHot.js';
 import { countByRegion } from './selectors.js';
 
 export const FEIRAS = [
@@ -25,7 +25,14 @@ export const FEIRAS = [
     ],
     // sem view: o conteúdo é o HTML fixo do index.html e nunca é redesenhado pela troca de feira
   },
-  { id: 'estudos', nome: 'Feira de Estudos', uid: 'ESTUDOS', emBreve: true, subgrupos: [], view: StudiesWelcome },
+  {
+    id: 'estudos',
+    nome: 'Feira de Estudos',
+    uid: 'ESTUDOS',
+    // sem dados ainda (carregam depois das notícias): sem número na lateral
+    subgrupos: [{ id: 'em-alta', nome: 'Em alta', count: (state) => state.estudos?.items?.length }],
+    view: StudiesHot, // os dados chegam pelo hooks/useEstudos.js, que redesenha a feira
+  },
 ];
 
 /** Último subgrupo salvo de cada feira que tem `pref`: { noticias: 'global' }. */

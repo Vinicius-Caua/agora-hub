@@ -34,4 +34,16 @@ export const state = {
   langMode: {}, // seção -> 'pt' | 'orig'
   newIds: new Set(), // recém-chegadas (piscam)
   connected: false,
+  /** Feira de Estudos ("Em alta"): carregada pelo hooks/useEstudos.js, sem atrasar as notícias. */
+  estudos: {
+    items: null, // null = ainda não carregou
+    meta: null,
+    error: null,
+    refreshing: false,
+    ia: null, // { pronto, motivo }
+    limits: {}, // tema -> quantos cards mostrar
+    open: new Set(), // ids com a lição aberta
+    lessons: new Map(), // id -> { loading, started } | { error } | lição salva
+    views: new Map(), // id -> { hints, solution, answers } (estado da lição na tela)
+  },
 };

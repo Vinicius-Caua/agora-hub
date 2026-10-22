@@ -18,12 +18,14 @@ services:
       VOZ_URL: ${VOZ_URL-http://voz:5000}
       COTACOES_URL: ${COTACOES_URL-https://query1.finance.yahoo.com}
       COTACOES_CACHE_MIN: ${COTACOES_CACHE_MIN:-2}
+      IA_URL: ${IA_URL-http://ia:5000}
     volumes:
       - feira-data:/app/data # notícias, matérias salvas e favoritos
       - ./config:/app/config:ro # fontes, tags, filtros e cotações editáveis sem rebuild
     depends_on:
       - translate
       - voz
+      - ia
 
   translate:
     image: libretranslate/libretranslate:latest
@@ -40,6 +42,15 @@ services:
     restart: unless-stopped
     volumes:
       - voz-models:/data # vozes do Piper (~60 MB cada), baixadas no primeiro uso
+
+  ia:
+    build: ./ia
+    container_name: agora-ia
+    restart: unless-stopped
+    environment:
+      # Só o token da assinatura (claude setup-token). ANTHROPIC_API_KEY de propósito NÃO entra aqui:
+      # em modo -p ela tem precedência e as lições seriam cobradas pela API.
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
 
 volumes:
   feira-data:

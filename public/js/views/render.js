@@ -6,6 +6,7 @@ import { LiveItem, liveSubtitle } from '../components/LiveList.js';
 import { QuoteGroup, QuotesTicker } from '../components/Quotes.js';
 import { Reader } from '../components/Reader.js';
 import { Section } from '../components/Section.js';
+import { studyCardHtml } from '../components/StudiesHot.js';
 import { Sidebar } from '../components/Sidebar.js';
 import { SourceOptions, SourceRow, sourcesHealth } from '../components/SourcesPanel.js';
 import { TagChips } from '../components/Tag.js';
@@ -156,11 +157,28 @@ function feiraEl(feira) {
 }
 
 /** Desenha a view da feira na primeira vez e quando o subgrupo muda; voltar para ela não redesenha. */
-function drawView(feira, el) {
+function drawView(feira, el, force = false) {
   const sub = state.subs[feira.id];
-  if (!feira.view || el.dataset.sub === String(sub)) return;
+  if (!feira.view || (!force && el.dataset.sub === String(sub))) return;
   el.dataset.sub = String(sub);
-  el.innerHTML = feira.view({ sub });
+  el.innerHTML = feira.view({ sub, estudos: state.estudos });
+}
+
+/** Redesenha a Feira de Estudos (dados novos). Escondida, só fica marcada para desenhar ao abrir. */
+export function renderEstudos() {
+  const feira = FEIRAS.find((f) => f.id === 'estudos');
+  const el = feiraEl(feira);
+  if (el.hidden) return void delete el.dataset.sub;
+  drawView(feira, el, true);
+}
+
+/** Redesenha só o card de um item de estudo, mantendo o ID visível que ele tinha. */
+export function rerenderStudyCard(id) {
+  const el = document.getElementById(`est-${id}`);
+  const item = state.estudos.items?.find((i) => i.id === id);
+  if (!el || !item) return;
+  const uid = $('.card-top .uid', el)?.textContent || '';
+  el.replaceWith(toElement(studyCardHtml(state.estudos, item, uid)));
 }
 
 function showFeira(feira) {

@@ -1,0 +1,23 @@
+{
+  "_ajuda": "Fontes da Feira de Estudos (separadas das notícias). area: php | arquitetura | ia | azure | geral · regiao: estudos · idioma: en | pt · ativo: false desliga sem apagar. Relido a cada coleta. Reddit: www.reddit.com (o old.reddit.com manda para o login), um feed por vez. Stack Overflow ficou de fora: o RSS dele responde 403 (Cloudflare).",
+  "fontes": [
+    { "id": "reddit-php", "nome": "r/PHP", "regiao": "estudos", "area": "php", "idioma": "en", "url": "https://www.reddit.com/r/PHP/top/.rss?t=week" },
+    { "id": "php-watch-news", "nome": "PHP.Watch (news)", "regiao": "estudos", "area": "php", "idioma": "en", "url": "https://php.watch/feed/news.xml" },
+    { "id": "php-watch-articles", "nome": "PHP.Watch", "regiao": "estudos", "area": "php", "idioma": "en", "url": "https://php.watch/feed/articles.xml" },
+    { "id": "php-net", "nome": "php.net", "regiao": "estudos", "area": "php", "idioma": "en", "url": "https://www.php.net/feed.atom" },
+    { "id": "devto-php", "nome": "DEV (#php)", "regiao": "estudos", "area": "php", "idioma": "en", "url": "https://dev.to/feed/tag/php" },
+    { "id": "reddit-softwarearchitecture", "nome": "r/softwarearchitecture", "regiao": "estudos", "area": "arquitetura", "idioma": "en", "url": "https://www.reddit.com/r/softwarearchitecture/top/.rss?t=week" },
+    { "id": "reddit-experienceddevs", "nome": "r/ExperiencedDevs", "regiao": "estudos", "area": "arquitetura", "idioma": "en", "url": "https://www.reddit.com/r/ExperiencedDevs/top/.rss?t=week" },
+    { "id": "martin-fowler", "nome": "Martin Fowler", "regiao": "estudos", "area": "arquitetura", "idioma": "en", "url": "https://martinfowler.com/feed.atom" },
+    { "id": "infoq-arch", "nome": "InfoQ Architecture & Design", "regiao": "estudos", "area": "arquitetura", "idioma": "en", "url": "https://feed.infoq.com/architecture-design" },
+    { "id": "devto-architecture", "nome": "DEV (#architecture)", "regiao": "estudos", "area": "arquitetura", "idioma": "en", "url": "https://dev.to/feed/tag/architecture" },
+    { "id": "reddit-claudeai", "nome": "r/ClaudeAI", "regiao": "estudos", "area": "ia", "idioma": "en", "url": "https://www.reddit.com/r/ClaudeAI/top/.rss?t=week" },
+    { "id": "claude-code-releases", "nome": "Claude Code (releases)", "regiao": "estudos", "area": "ia", "idioma": "en", "url": "https://github.com/anthropics/claude-code/releases.atom" },
+    { "id": "simon-willison", "nome": "Simon Willison", "regiao": "estudos", "area": "ia", "idioma": "en", "url": "https://simonwillison.net/atom/everything/" },
+    { "id": "reddit-azure", "nome": "r/AZURE", "regiao": "estudos", "area": "azure", "idioma": "en", "url": "https://www.reddit.com/r/AZURE/top/.rss?t=week" },
+    { "id": "azure-updates", "nome": "Azure Updates", "regiao": "estudos", "area": "azure", "idioma": "en", "url": "https://www.microsoft.com/releasecommunications/api/v2/azure/rss" },
+    { "id": "azure-sdk-blog", "nome": "Azure SDK Blog", "regiao": "estudos", "area": "azure", "idioma": "en", "url": "https://devblogs.microsoft.com/azure-sdk/feed/" },
+    { "id": "reddit-programming", "nome": "r/programming", "regiao": "estudos", "area": "geral", "idioma": "en", "url": "https://www.reddit.com/r/programming/top/.rss?t=week" },
+    { "id": "hacker-news", "nome": "Hacker News", "regiao": "estudos", "area": "geral", "idioma": "en", "url": "https://news.ycombinator.com/rss" }
+  ]
+}

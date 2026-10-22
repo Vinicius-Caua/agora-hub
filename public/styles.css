@@ -353,6 +353,61 @@ body.has-player .toasts { bottom: 90px; }
 .toast { background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 8px; font-size: 13.5px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); display: flex; gap: 12px; align-items: center; }
 .toast button { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
 
+/* ---------- Feira de Estudos: Em alta e lição ---------- */
+.est-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 0 6px; }
+.est-head > div { margin-right: auto; min-width: 0; }
+.est-head h2 { margin: 0; font: 700 26px/1.1 var(--serif); }
+.est-head .dateline { margin-top: 6px; }
+.est-ia { display: inline-flex; align-items: center; gap: 6px; }
+.est-ia i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.est-ia.on i { background: var(--t-verde); }
+.est .section[data-area='est-php'] { --c: var(--t-violeta); }
+.est .section[data-area='est-arquitetura'] { --c: var(--t-azul); }
+.est .section[data-area='est-ia'] { --c: var(--t-ambar); }
+.est .section[data-area='est-azure'] { --c: var(--t-verde); }
+.est .section[data-area='est-geral'] { --c: var(--t-cinza); }
+.est-card .card-title a { color: inherit; text-decoration: none; }
+.est-card .card-title a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.est-card .card-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.est-disabled { display: inline-flex; cursor: help; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+.est-aside .src-list { max-height: none; }
+.est-temas a { display: flex; gap: 8px; width: 100%; text-decoration: none; padding: 2px 0; }
+.est-temas a:hover span { text-decoration: underline; }
+.est-temas li { padding: 4px 14px; }
+.est-temas em { color: var(--muted); font: 500 12px var(--mono); }
+@media (max-width: 980px) { .est .est-aside { order: 1; } } /* celular: os cards primeiro, temas e fontes no fim */
+
+.lesson .reader-head { font-size: 12.5px; }
+.les-level { font: 700 10.5px var(--sans); text-transform: uppercase; letter-spacing: 0.05em; color: var(--surface); background: var(--t-azul); border-radius: 3px; padding: 2px 6px; }
+.les-title { margin: 4px 0 8px; font: 700 22px/1.25 var(--serif); }
+.les-part { margin: 18px 0 0; font: 16px/1.65 var(--serif); color: var(--ink); }
+.les-part h4 { margin: 0 0 8px; font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.les-part p, .les-part ul, .les-part ol, .les-q { max-width: 78ch; }
+.les-part p { margin: 0 0 0.8em; }
+.les-part ul, .les-part ol { margin: 0 0 0.8em; padding-left: 1.4em; }
+.les-part li { margin-bottom: 0.35em; }
+.les-part code { font: 0.88em var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.les-code { margin: 0 0 12px; padding: 12px 14px; overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; font: 13px/1.55 var(--mono); }
+.les-code code { background: none; border: 0; padding: 0; font: inherit; }
+.les-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+.les-hints li { color: var(--ink-2); }
+.les-solution { border-left: 3px solid var(--t-verde); padding-left: 12px; }
+.les-q { margin: 0 0 16px; }
+.les-q-title { margin-bottom: 6px !important; }
+.les-opts { list-style: none; padding: 0 !important; display: grid; gap: 6px; font: 14.5px/1.4 var(--sans); }
+.les-opt { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; background: var(--surface); }
+.les-opt:hover:not(:disabled) { background: var(--surface-2); }
+.les-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.les-opt:disabled { cursor: default; color: var(--muted); }
+.les-opt.ok { border-color: var(--t-verde); color: var(--t-verde); background: color-mix(in srgb, var(--t-verde) 8%, var(--surface)); font-weight: 600; }
+.les-opt.bad { border-color: var(--t-vermelho); color: var(--t-vermelho); background: color-mix(in srgb, var(--t-vermelho) 8%, var(--surface)); }
+.les-verdict { font: 14px/1.5 var(--sans); }
+.les-verdict.ok strong { color: var(--t-verde); }
+.les-verdict.bad strong { color: var(--t-vermelho); }
+.les-score { font: 15px var(--sans); }
+.les-sources a { color: var(--t-azul); }
+
 /* ---------- Responsivo ---------- */
 @media (max-width: 1500px) {
   .layout { grid-template-columns: minmax(0, 1fr) 300px; }

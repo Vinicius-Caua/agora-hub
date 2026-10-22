@@ -10,6 +10,7 @@
 import { toast } from './components/Toast.js';
 import { $, onAction, sectionKeyOf } from './core/dom.js';
 import { useArticle } from './hooks/useArticle.js';
+import { useEstudos } from './hooks/useEstudos.js';
 import { useFavorites } from './hooks/useFavorites.js';
 import { useFeed } from './hooks/useFeed.js';
 import { useFilters } from './hooks/useFilters.js';
@@ -40,6 +41,7 @@ navigation.connectRouter(router);
 const live = useLive({ feed, navigation });
 const reads = useReads();
 const quotes = useQuotes();
+const estudos = useEstudos();
 
 /** Card e seção de onde veio o clique. */
 const target = (btn) => ({ id: btn.closest('.card')?.dataset.id, key: sectionKeyOf(btn) });
@@ -108,6 +110,8 @@ async function init() {
   initPlayer();
   onPlayerChange(syncListenButtons);
   router.start();
+  estudos.bind();
+  estudos.load(); // sem await: a Feira de Estudos carrega em paralelo e nunca atrasa as notícias
   await feed.loadAll().catch((e) => toast(`Não foi possível carregar: ${e.message}`));
   renderAll();
   live.start();
