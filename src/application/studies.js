@@ -15,7 +15,7 @@ const NOISE = [/\s*submitted by\s+\/u\/\S+\s*(\[link\])?\s*(\[(comments|comentá
 
 export const cleanSummary = (summary = '') => NOISE.reduce((s, re) => s.replace(re, ''), summary).trim();
 
-export function createStudies({ repo, collect, translateHeadlines = async () => 0, translator = { enabled: false }, readSources = () => [], readPerfil = () => ({}), retentionDays, now = Date.now, log = console.log }) {
+export function createStudies({ repo, collect, translateHeadlines = async () => 0, translator = { enabled: false }, readSources = () => [], readPerfil = () => ({}), onCollected = () => {}, retentionDays, now = Date.now, log = console.log }) {
   let current = null; // coleta (e disparo da tradução) em andamento
   let startedAt = null;
   let collecting = 0; // quantas fontes a coleta em andamento escolheu
@@ -97,6 +97,7 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     collecting = selected ? selected.length : readSources().length;
     try {
       const fresh = await collect.run(selected);
+      onCollected(fresh);
       log(`[estudos] coleta (${reason}, ${selected ? selected.length : 'todas as'} fontes): ${fresh.length} novos`);
       return fresh;
     } catch (err) {

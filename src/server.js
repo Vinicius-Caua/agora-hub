@@ -22,6 +22,11 @@ import { createSavedItems } from './application/saved-items.js';
 import { createStudies } from './application/studies.js';
 import { createStudyLesson } from './application/study-lesson.js';
 import { createStudyScheduler } from './application/study-scheduler.js';
+import { createIndexContent } from './application/index-content.js';
+import { createLibrary } from './application/library.js';
+import { createDevdocsClient } from './infrastructure/library/devdocs-client.js';
+import { createSearchIndex } from './infrastructure/library/search-index.js';
+import { sanitizeDoc } from './infrastructure/library/sanitize-doc.js';
 import { createClaudeIaClient } from './infrastructure/ai/claude-ia-client.js';
 import { createStudySources } from './infrastructure/config/study-sources.js';
 import { createCisaKevReader } from './infrastructure/feeds/cisa-kev-reader.js';
@@ -65,6 +70,18 @@ const hub = createSseHub();
 
 /* ------------------------------- casos de uso ------------------------------- */
 
+// Biblioteca: índice de busca único (docs, Radar, lições, notícias) e documentação offline do DevDocs.
+const bibliotecaDir = path.join(config.dataDir, 'biblioteca');
+const searchIndex = createSearchIndex(path.join(bibliotecaDir, 'indice.db'));
+const indexContent = createIndexContent({ index: searchIndex });
+const library = createLibrary({
+  devdocs: createDevdocsClient({ fetchText, catalogUrl: config.devdocsUrl, docsUrl: config.devdocsDocsUrl }),
+  index: searchIndex,
+  dir: path.join(bibliotecaDir, 'docs'),
+  events: hub,
+  sanitize: sanitizeDoc,
+});
+
 const pruneNews = createPruneNews({ news, favorites: favoritesRepo, articles, reads: readsRepo, retentionDays: config.retentionDays });
 const collect = createCollectNews({
   news,
@@ -83,6 +100,7 @@ const newsroom = createNewsroom({
   news,
   events: hub,
   status: panelStatus,
+  onCollected: indexContent.noticias,
 });
 
 /* ----------------------------- Feira de Estudos ----------------------------- */
@@ -114,6 +132,7 @@ const studies = createStudies({
   readSources: readEstudosSources,
   readPerfil: estudosFiles.readPerfil, // relido a cada pedido do feed
   retentionDays: config.estudosRetentionDays,
+  onCollected: indexContent.radar,
   translator,
   translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias
   collect: createCollectNews({
@@ -131,7 +150,7 @@ const radar = createStudyScheduler({
   statusOf: (id) => estudosRepo.sourceStatus(id),
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
-const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find });
+const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find, onSaved: indexContent.licao });
 // A lição é gerada e guardada sob o grupoId (o líder da história): qualquer fonte da história acha a mesma lição.
 // Fila persistente (fila.json): "Estudar isto" enfileira, um worker gera uma lição por vez.
 const filaRepo = createLessonQueueRepository(estudosDir);
@@ -161,6 +180,7 @@ const app = createHttpApp({
   lessonQueue,
   savedItems,
   ia,
+  library,
 });
 
 /* ---------------------------------- início ---------------------------------- */
@@ -172,6 +192,12 @@ app.listen(config.port, () => {
   setTimeout(() => radar.runNow(), 3000); // só as fontes devidas: o ritmo sobrevive ao reinício
   radar.start();
   lessonQueue.start(); // retoma o que a fila tinha ao reiniciar
+  setTimeout(() => {
+    indexContent.noticias(news.all());
+    indexContent.radar(estudosRepo.all());
+  }, 2000);
+  // Docsets preselecionados: em segundo plano, um por vez, só os que faltam (lista vazia = desligado)
+  if (config.bibliotecaPreselecao.length) setTimeout(() => library.ensurePreselected(config.bibliotecaPreselecao), 10000);
 });
 
 startScheduler({ newsroom, news, hub, ...config });

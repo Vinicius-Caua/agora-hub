@@ -1,4 +1,5 @@
 import express from 'express';
+import { bibliotecaRoutes } from './routes/biblioteca.js';
 import { estudosRoutes } from './routes/estudos.js';
 import { articleRoutes } from './routes/articles.js';
 import { favoriteRoutes } from './routes/favorites.js';
@@ -11,7 +12,7 @@ import { voiceRoutes } from './routes/voice.js';
 export function createHttpApp(deps) {
   const app = express();
   app.use(express.json());
-  app.use('/api', feedRoutes(deps), articleRoutes(deps), favoriteRoutes(deps), readRoutes(deps), quoteRoutes(deps), voiceRoutes(deps), estudosRoutes(deps));
+  app.use('/api', feedRoutes(deps), articleRoutes(deps), favoriteRoutes(deps), readRoutes(deps), quoteRoutes(deps), voiceRoutes(deps), estudosRoutes(deps), bibliotecaRoutes(deps));
   app.use(
     express.static(deps.publicDir, {
       // O service worker precisa ser conferido sempre para o PWA pegar versões novas

@@ -6,8 +6,8 @@
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "test": "node --test test/unit/*.test.js test/*.test.js"
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/unit/*.test.js test/*.test.js"
   },
   "engines": {
     "node": ">=22"

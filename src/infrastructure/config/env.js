@@ -34,6 +34,10 @@ export const config = {
   estudosFontesFile: env.ESTUDOS_FONTES_FILE || path.join(ROOT, 'config', 'estudos-fontes.json'),
   perfilFile: env.PERFIL_FILE || path.join(ROOT, 'config', 'perfil.json'),
   estudosRetentionDays: num(env.ESTUDOS_RETENTION_DAYS, 14),
+  // Biblioteca (DevDocs offline). BIBLIOTECA_PRESELECAO: lista separada por vírgula; vazia desliga o download automático
+  devdocsUrl: serviceUrl(env.DEVDOCS_URL, 'https://devdocs.io'),
+  devdocsDocsUrl: serviceUrl(env.DEVDOCS_DOCS_URL, 'https://documents.devdocs.io'),
+  bibliotecaPreselecao: (env.BIBLIOTECA_PRESELECAO ?? 'php,laravel~5.6,laravel,javascript,node,http,git,docker,postgresql,mysql,typescript,bash,nginx,redis').split(',').map((s) => s.trim()).filter(Boolean),
   dataDir: env.DATA_DIR || path.join(ROOT, 'data'),
   fontesFile: env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),
   tagsFile: env.TAGS_FILE || path.join(ROOT, 'config', 'tags.json'),

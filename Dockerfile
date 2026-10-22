@@ -14,4 +14,4 @@ RUN chmod -R a+rX /app && mkdir -p /app/data && chown -R node:node /app/data
 
 USER node
 EXPOSE 8787
-CMD ["node", "src/server.js"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "src/server.js"]

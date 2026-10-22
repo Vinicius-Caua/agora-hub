@@ -7,7 +7,7 @@ const SAFE_ID = /^[\w-]+$/;
  * Lição gerada pelo Claude para um item de Estudos. Cada lição é gerada uma vez só e
  * guardada em <dir>/<id>.json; pedidos simultâneos do mesmo id esperam a mesma geração.
  */
-export function createStudyLesson({ dir, ia, find, now = Date.now }) {
+export function createStudyLesson({ dir, ia, find, onSaved = () => {}, now = Date.now }) {
   const running = new Map();
   fs.mkdirSync(dir, { recursive: true });
 
@@ -27,6 +27,7 @@ export function createStudyLesson({ dir, ia, find, now = Date.now }) {
     const licao = await ia.lesson({ titulo: item.title, link: item.link, resumo: item.summary, fonte: item.source, tema: item.area });
     const saved = { id: item.id, geradaEm: new Date(now()).toISOString(), segundos: Math.round((now() - started) / 1000), item: { title: item.title, link: item.link, source: item.source }, licao };
     fs.writeFileSync(fileOf(item.id), JSON.stringify(saved, null, 2));
+    onSaved(saved);
     return saved;
   }
 

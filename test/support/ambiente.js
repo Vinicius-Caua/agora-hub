@@ -143,6 +143,28 @@ const cisaKev = () => ({
   ],
 });
 
+/** DevDocs falso: catálogo (docs.json) e um docset de 3 páginas (index.json, db.json). */
+const DEVDOCS_CATALOGO = [
+  { name: 'Mini', slug: 'mini', type: 'mini', version: '', release: '1.0', mtime: 1780000000, db_size: 1024, links: { home: 'https://example.com' } },
+  { name: 'Laravel', slug: 'laravel~5.6', type: 'laravel', version: '5.6', release: '5.6.0', mtime: 1780000000, db_size: 2048 },
+];
+const DEVDOCS_MINI = {
+  index: {
+    entries: [
+      { name: 'Introdução ao Mini', path: 'intro', type: 'Guia' },
+      { name: 'Instalação', path: 'intro#instalacao', type: 'Guia' },
+      { name: 'Rotas', path: 'rotas', type: 'Guia' },
+      { name: 'Segurança', path: 'seguranca', type: 'Guia' },
+    ],
+    types: [{ name: 'Guia', count: 4, slug: 'guia' }],
+  },
+  db: {
+    intro: '<h1>Introdução ao Mini</h1><p>O Mini é um framework pequeno.</p><script>alert(1)</script><a href="rotas#basicas" onclick="x()">rotas</a>',
+    rotas: '<h1>Rotas</h1><p>Defina rotas com middleware e controladores.</p><style>p{}</style><a href="https://example.com/x">fora</a>',
+    seguranca: '<h1>Segurança</h1><p>Use gate e policy.</p><a href="javascript:alert(1)">mal</a><img src="x" onerror="y()">',
+  },
+};
+
 const readBody = (req) =>
   new Promise((resolve) => {
     let data = '';
@@ -222,6 +244,9 @@ async function startExternal() {
       await ia.gate;
       return send(200, 'application/json', JSON.stringify(licaoFalsa(body)));
     }
+    if (url.pathname === '/devdocs/docs.json') return send(200, 'application/json', JSON.stringify(DEVDOCS_CATALOGO));
+    const doc = /^\/devdocs-docs\/([\w~.-]+)\/(index|db)\.json$/.exec(url.pathname);
+    if (doc && doc[1] === 'mini') return send(200, 'application/json', JSON.stringify(doc[2] === 'index' ? DEVDOCS_MINI.index : DEVDOCS_MINI.db));
     if (url.pathname === '/voz/vozes') return send(200, 'application/json', JSON.stringify(VOZES));
     if (url.pathname === '/voz/falar' && req.method === 'POST') {
       calls.falar.push(await readBody(req));
@@ -328,11 +353,14 @@ export async function startPainel(options = {}) {
     // sem `estudos`, o arquivo não existe: a Feira de Estudos fica sem fontes
     ESTUDOS_FONTES_FILE: options.estudos ? writeEstudosFontes(dir, ext.base) : path.join(dir, 'sem-fontes-de-estudo.json'),
     PERFIL_FILE: options.estudos ? writePerfil(dir) : path.join(dir, 'sem-perfil.json'),
+    DEVDOCS_URL: `${ext.base}/devdocs`,
+    DEVDOCS_DOCS_URL: `${ext.base}/devdocs-docs`,
+    BIBLIOTECA_PRESELECAO: '', // sem download automático nos testes
     IA_URL: options.ia ? `${ext.base}/ia` : '', // `options.ia` liga o `ia` falso (ext.ia); sem ele, lições desligadas
     ...options.env,
   };
   fs.mkdirSync(env.DATA_DIR, { recursive: true });
-  const child = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   child.stdout.on('data', (d) => (log += d));
   child.stderr.on('data', (d) => (log += d));

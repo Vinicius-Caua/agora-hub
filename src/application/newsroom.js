@@ -2,7 +2,7 @@
  * Redação: orquestra coleta, limpeza, tradução das manchetes e a edição da manhã,
  * avisando o painel em tempo real por `events.publish(evento, dados)`.
  */
-export function createNewsroom({ collect, pruneNews, translateHeadlines, news, events, status, now = Date.now, log = console.log }) {
+export function createNewsroom({ collect, pruneNews, translateHeadlines, news, events, status, onCollected = () => {}, now = Date.now, log = console.log }) {
   const publishTranslations = (chunk) => {
     news.save();
     events.publish('traduzidas', chunk.map(({ id, titlePt, summaryPt }) => ({ id, titlePt, summaryPt })));
@@ -18,6 +18,7 @@ export function createNewsroom({ collect, pruneNews, translateHeadlines, news, e
     events.publish('status', { ...status(), fetching: true });
     const fresh = await pending;
     pruneNews();
+    onCollected(fresh);
     log(`[coleta:${reason}] ${fresh.length} novas notícias`);
     if (fresh.length) events.publish('novas', fresh);
     events.publish('status', status());
