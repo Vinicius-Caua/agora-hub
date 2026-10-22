@@ -4,8 +4,8 @@ import { ICON } from './icons.js';
 
 export function TranslatorButton({ key, lang, act = 'lang' }) {
   const on = lang === 'pt';
-  const title = on ? 'Mostrando traduzido. Clique para ver no idioma original.' : 'Mostrando o original. Clique para traduzir.';
-  return `<button class="btn small" data-act="${act}" data-key="${key}" aria-pressed="${on}" title="${title}">${ICON.lang}Tradutor</button>`;
+  const title = on ? 'Tradutor: seção traduzida. Clique para ver tudo no original.' : 'Tradutor: seção no original. Clique para traduzir tudo.';
+  return `<button class="btn small lang-toggle" data-act="${act}" data-key="${key}" aria-pressed="${on}" title="${title}">${ICON.lang}${on ? 'Traduzido' : 'Original'}</button>`;
 }
 
 /** Pede um segundo clique antes de marcar a seção inteira (evita marcar dezenas sem querer). */

@@ -60,6 +60,7 @@ function bindSections() {
     lang: (btn) => sectionLang.toggle(btn.dataset.key),
     'listen-article': (btn) => listen.article(target(btn).id, target(btn).key),
     'listen-section': (btn) => listen.section(target(btn).key),
+    'card-lang': (btn) => article.toggleCardLang(target(btn).id, target(btn).key),
     'translate-article': (btn) => article.toggleLang(target(btn).id, target(btn).key),
     more: (btn) => filters.showMore(btn.dataset.key),
   });

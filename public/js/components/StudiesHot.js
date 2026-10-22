@@ -2,7 +2,7 @@ import { esc, when } from '../core/html.js';
 import { fullDate, pad, plural, timeAgo } from '../core/format.js';
 import { ICON } from './icons.js';
 import { isForeign, langTag, displayTitle, displaySummary } from '../state/selectors.js';
-import { LangBadge } from './Card.js';
+import { LangPill } from './Card.js';
 import { Lesson } from './Lesson.js';
 import { TranslatorButton } from './Section.js';
 
@@ -56,16 +56,16 @@ function StudyButton({ ia, open }) {
  */
 export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt' }) {
   const summary = displaySummary(item, lang);
-  const badge = { foreign: isForeign(item), translated: lang === 'pt' && Boolean(item.titlePt), lang, tag: langTag(item) };
+  const foreign = isForeign(item);
+  const badge = { foreign, translated: foreign && lang === 'pt' && Boolean(item.titlePt), pending: foreign && lang === 'pt' && !item.titlePt, tag: langTag(item), act: 'est-card-lang' };
   return `
   <article class="card est-card" id="est-${item.id}" data-id="${item.id}">
     <div class="card-top"><span class="tag">${esc(item.source)}</span><span class="uid">${uid}</span></div>
     <div class="card-main">
-      <h3 class="card-title"><a href="${esc(item.link)}" target="_blank" rel="noopener">${esc(displayTitle(item, lang))}</a></h3>
+      <h3 class="card-title"><a href="${esc(item.link)}" target="_blank" rel="noopener">${esc(displayTitle(item, lang))}</a>${LangPill(badge)}</h3>
       ${when(summary, () => `<p class="card-summary">${esc(summary)}</p>`)}
       <div class="card-meta">
         <time datetime="${item.publishedAt}" title="${fullDate(item.publishedAt)}">${timeAgo(item.publishedAt)}</time>
-        ${LangBadge(badge)}
       </div>
     </div>
     <div class="card-actions">
@@ -79,6 +79,9 @@ export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt' }
 
 /** O idioma vem de fora (`estudos.langOf`, ligado em views/render.js): o componente fica puro. */
 const langOf = (estudos) => estudos?.langOf || (() => 'pt');
+
+/** Idioma de um item: a escolha dele (`estudos.overrides`, id -> 'pt'|'orig'), senão a do tema. */
+export const itemLangOf = (estudos, item) => estudos?.overrides?.get(item.id) || langOf(estudos)(langKeyOf(item));
 
 function TemaSection({ tema, cards, rest, estudos }) {
   return `
@@ -174,7 +177,7 @@ export function studyCardHtml(estudos, item, uid, now = Date.now()) {
   const view = estudos.views.get(item.id) || { hints: 0, solution: false, answers: {} };
   const seconds = entry?.started ? Math.round((now - entry.started) / 1000) : 0;
   const lesson = open ? Lesson({ uid, entry, view, seconds }) : '';
-  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: langOf(estudos)(langKeyOf(item)) });
+  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: itemLangOf(estudos, item) });
 }
 
 /**

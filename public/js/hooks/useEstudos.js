@@ -3,7 +3,7 @@
  * e cuida das ações dos cards (Estudar isto, Atualizar, Mostrar mais) e da lição (dicas, solução, quiz).
  */
 import { toast } from '../components/Toast.js';
-import { STUDY_PAGE } from '../components/StudiesHot.js';
+import { STUDY_PAGE, itemLangOf, langKeyOf } from '../components/StudiesHot.js';
 import { $, onAction } from '../core/dom.js';
 import { api } from '../services/api.js';
 import { sectionLang, setSectionLang } from '../state/language.js';
@@ -157,14 +157,30 @@ export function useEstudos() {
 
   const cardId = (btn) => btn.closest('.est-card')?.dataset.id;
 
+  /** O tema volta a mandar em todos os seus itens: some a escolha individual de cada um. */
+  function clearOverrides(key) {
+    est.items?.filter((item) => langKeyOf(item) === key).forEach((item) => state.articleLang.delete(item.id));
+  }
+
+  /** Botão ao lado do título: troca o idioma só deste item (título e resumo; a lição já é em português). */
+  function toggleCardLang(id) {
+    const item = est.items?.find((i) => i.id === id);
+    if (!item) return;
+    const props = { overrides: state.articleLang, langOf: sectionLang };
+    state.articleLang.set(id, itemLangOf(props, item) === 'pt' ? 'orig' : 'pt');
+    rerenderStudyCard(id);
+  }
+
   function bind() {
     onAction($('.hub'), {
       'est-refresh': refresh,
       'est-lang': (btn) => {
         const key = btn.dataset.key;
         setSectionLang(key, sectionLang(key) === 'pt' ? 'orig' : 'pt');
+        clearOverrides(key);
         renderEstudos();
       },
+      'est-card-lang': (btn) => toggleCardLang(cardId(btn)),
       'est-study': (btn) => study(cardId(btn)),
       'est-study-retry': (btn) => generate(cardId(btn)),
       'est-hint': (btn) => changeView(cardId(btn), (v) => v.hints++),

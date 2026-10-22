@@ -14,5 +14,6 @@ export function setSectionLang(key, lang) {
   prefs.set(`idioma:${key}`, lang);
 }
 
-/** Idioma do leitor: a escolha feita na matéria, senão o da seção. Matéria em português: original. */
-export const readerLang = (item, key) => (isForeign(item) ? state.articleLang.get(item.id) || sectionLang(key) : 'orig');
+/** Idioma de uma matéria (card e leitor): a escolha feita nela, senão o da seção. Matéria em português: original. */
+export const itemLang = (item, key) => (isForeign(item) ? state.articleLang.get(item.id) || sectionLang(key) : 'orig');
+export const readerLang = itemLang;

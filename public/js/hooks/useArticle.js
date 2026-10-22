@@ -1,8 +1,8 @@
 /* Leitor dentro do card: abrir/fechar, tradução progressiva e idioma da matéria. */
 import { $$, sectionKeyOf } from '../core/dom.js';
 import { api } from '../services/api.js';
-import { readerLang } from '../state/language.js';
-import { findItem, sectionKeyOfItem } from '../state/selectors.js';
+import { itemLang, readerLang } from '../state/language.js';
+import { findItem, isForeign, sectionKeyOfItem } from '../state/selectors.js';
 import { state } from '../state/state.js';
 import { rerenderCard } from '../views/render.js';
 
@@ -78,5 +78,15 @@ export function useArticle() {
     if (next === 'pt') ensureTranslation(id);
   }
 
-  return { toggle, toggleLang, ensureTranslation };
+  /** Botão ao lado do título: troca o idioma só desta matéria (card e leitor seguem juntos). */
+  function toggleCardLang(id, key) {
+    const item = findItem(state, id);
+    if (!item || !isForeign(item)) return;
+    const next = itemLang(item, key) === 'pt' ? 'orig' : 'pt';
+    state.articleLang.set(id, next);
+    rerenderCard(id);
+    if (next === 'pt' && state.expanded.has(id)) ensureTranslation(id);
+  }
+
+  return { toggle, toggleLang, toggleCardLang, ensureTranslation };
 }
