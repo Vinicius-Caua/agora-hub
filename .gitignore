@@ -4,3 +4,6 @@ data/
 .env
 *.log
 .DS_Store
+
+# mockups do brainstorming (Claude)
+.superpowers/
