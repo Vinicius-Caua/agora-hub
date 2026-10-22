@@ -161,12 +161,13 @@ export function useEstudos() {
       .finally(() => (lessonPolling = null));
   }
 
-  async function generate(id) {
+  async function generate(id, refazer = false) {
     est.lessons.set(id, { loading: true, started: Date.now() });
+    est.views.delete(id); // respostas do quiz anterior não valem para o novo
     ticker ||= setInterval(tick, TICK_MS);
     rerenderStudyCard(id);
     try {
-      const data = await api.licao(id);
+      const data = await api.licao(id, refazer);
       est.lessons.set(id, data.licao ? data : { loading: true, queued: true, started: Date.now(), status: data.status, posicao: data.posicao });
     } catch (e) {
       est.lessons.set(id, { error: e.message });
@@ -267,6 +268,7 @@ export function useEstudos() {
       'est-trampo-save': saveTrampo,
       'est-trampo-remove': removeTrampo,
       'est-study-retry': (btn) => generate(cardId(btn)),
+      'est-study-redo': (btn) => generate(cardId(btn), true),
       'est-hint': (btn) => changeView(cardId(btn), (v) => v.hints++),
       'est-solution': (btn) => changeView(cardId(btn), (v) => (v.solution = !v.solution)),
       'est-answer': (btn) => changeView(cardId(btn), (v) => (v.answers[btn.dataset.q] ??= Number(btn.dataset.o))),

@@ -372,6 +372,23 @@ describe('Radar: lições em fila e Usar no trampo', () => {
     }
   });
 
+  test('?refazer=1 descarta a lição guardada e gera de novo', async () => {
+    const q = await startPainel({ estudos: true, ia: true });
+    try {
+      const { items } = await feed(q);
+      const chips = items.find((i) => /chipmakers/i.test(i.title));
+      const post = (qs = '') => q.api(`/api/estudos/licao/${chips.id}${qs}`, { method: 'POST' });
+      await post();
+      await waitFor(async () => (await q.api(`/api/estudos/licao/${chips.id}`)).body.licao && true, { what: 'a primeira lição' });
+      assert.equal((await post()).status, 200, 'sem refazer: vem do cache');
+      assert.equal((await post('?refazer=1')).status, 202, 'refazer: volta para a fila');
+      await waitFor(async () => (await q.api(`/api/estudos/licao/${chips.id}`)).body.licao && true, { what: 'a lição nova' });
+      assert.equal(q.ext.ia.calls.filter((c) => c.link === chips.link).length, 2);
+    } finally {
+      await q.stop();
+    }
+  });
+
   test('história pedida primeiro por uma fonte que não é o líder: o líder e a outra fonte recebem a mesma lição, gerada uma vez', async () => {
     const q = await startPainel({ estudos: true, ia: true });
     try {

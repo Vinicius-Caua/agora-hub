@@ -45,5 +45,16 @@ export function createStudyLesson({ dir, ia, find, docs = () => [], onSaved = ()
     return running.get(id);
   }
 
-  return { cached, getOrCreate };
+  /** Apaga a lição guardada para gerar de novo (ex.: quiz no formato antigo). */
+  function discard(id) {
+    if (!SAFE_ID.test(id)) return false;
+    try {
+      fs.rmSync(fileOf(id));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return { cached, getOrCreate, discard };
 }

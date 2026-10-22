@@ -27,8 +27,10 @@ export function estudosRoutes({ studies, radar, studyLesson, discovery, lessonQu
     res.json(job);
   });
 
+  // ?refazer=1 descarta a lição guardada (dela e da história) e entra na fila de novo.
   router.post('/estudos/licao/:id', (req, res) => {
     const { id } = req.params;
+    if (req.query.refazer === '1' && ia.enabled) [id, studies.grupoOf(id)].forEach((k) => studyLesson.discard(k));
     const hit = cachedLesson(id);
     if (hit) return res.json(hit);
     if (!ia.enabled) return res.status(503).json({ error: 'IA desligada (IA_URL vazio).' });

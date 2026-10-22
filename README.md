@@ -35,6 +35,9 @@ O que está quente em tecnologia, de **163 fontes** (documentação oficial, blo
 - **Para você / Mais recentes:** *Para você* ordena pela relevância calculada a partir do seu perfil (`config/perfil.json`), do peso da fonte e de quantas fontes contam a mesma história; a nota perde metade a cada 3 dias. *Mais recentes* ordena por data.
 - **Mesma história, um card:** itens de fontes diferentes sobre o mesmo assunto viram um card só, com "também em…".
 - **Estudar isto:** pede uma lição ao Claude. Os pedidos entram numa fila (uma lição por vez), a tela mostra a posição, e a fila sobrevive a reinício. A lição pronta fica guardada, e a do mesmo assunto vale para todas as fontes da história. Quando a Biblioteca tem a documentação da tecnologia, a lição recebe até 3 trechos dela e cita a página.
+  - **Quiz:** 5 perguntas para pensar, não para reconhecer a resposta. Pelo menos 2 leem um trecho de código (o que acontece, onde está o bug) e 1 é um cenário do seu dia a dia com trade-off. As opções erradas são erros que um júnior comete de verdade. Depois de responder, cada opção explica por que está certa ou onde erra.
+  - **Gerar de novo:** descarta a lição guardada e pede outra ao Claude (usa a cota). Serve para as lições antigas, com o quiz mais fácil de 3 perguntas.
+- **Temas (EST-TEMAS):** leva à seção do tema; na aba Para você, troca antes para Mais recentes. A lista de fontes (EST-FONTES) rola dentro da caixa.
 - **Usar no trampo:** guarda o item com uma nota sua (e o projeto, se quiser). Os itens guardados aparecem na Biblioteca e nunca expiram.
 - **Claude como curador:** no próprio relógio (logo depois da primeira coleta e depois a cada 6 h), resume em 3 linhas, em português, os itens sem resumo do top 40 do *Para você* e dá uma nota de relevância, que entra na ordem. Veja "Claude no hub".
 - **Fontes:** o painel mostra quantas fontes estão ok e o erro das que falharam.

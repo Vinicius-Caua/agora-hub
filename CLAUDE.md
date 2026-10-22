@@ -74,13 +74,16 @@ Radar e Biblioteca. Coleta, dados e IDs próprios: nunca se misturam com as not�
   - refatoração em camadas, com testes de regressão
   - marcar como lida (automático ao abrir, por card e por seção) e "Esconder lidas" (22/10/2026)
   - carrossel COTACOES no topo via Yahoo Finance, lista em `config/cotacoes.json` (22/10/2026)
-- Feira de Estudos (22/10/2026, branch `feat/radar-biblioteca`; spec em `docs/superpowers/specs/2026-10-22-radar-biblioteca-design.md`):
+- Feira de Estudos (22/10/2026, já no `main`; spec em `docs/superpowers/specs/2026-10-22-radar-biblioteca-design.md`):
   - Radar: 163 fontes, tipos `rss`, `stackexchange` e `cisa-kev`, ritmo por fonte, relevância pelo `config/perfil.json`, mesma história num card, abas Para você e Mais recentes
   - "Usar no trampo" (guardados) e fila de lições persistente
   - Claude como curador (resumo e nota, relógio de 6 h e limite diário) e descobridor de fontes (só no botão por padrão), com cooldown e `IA_CURADORIA=0`
   - Biblioteca: DevDocs offline com docsets pré-selecionados, busca única FTS5, leitor com HTML sanitizado, guardados e fontes
+  - Lição: quiz de 5 perguntas de aplicação/análise (tipos `cenario`, `codigo`, `bug`, `comparacao`, `conceito`; campo `codigo` com o trecho analisado; `comentarios` por opção), regras no `MENTOR` de `ia/server.js`. O Vinicius achou o quiz antigo (3 perguntas, distratores óbvios) fácil demais. `POST /api/estudos/licao/:id?refazer=1` descarta a lição guardada e gera de novo (botão "Gerar de novo").
+  - Conferido no Docker real: 163/163 fontes ok, 13 docsets (233 MB), busca acha o Laravel 5.6 e as notícias não travam durante a indexação.
 - Observado: o NYT bloqueia a leitura da matéria (HTTP 403) e o feed `nyt-business` falha às vezes.
 - **Próximas ideias:**
   - IA também nas notícias (resumos, filtro de relevância para o que escapar das regras)
   - notificações
-  - Feira de Estudos: revisão e cartões, trilhas e simulados, laboratório e leitura dos projetos do trabalho
+  - Feira de Estudos, próximas fases (roteiro em https://claude.ai/artifact/JacqkNFHw2b8MtAd7ZLw9n): Hoje e Revisão (constância, cartões FSRS), Trilhas e Simulados, Laboratório, Meu trampo (leitura dos projetos da Bernoulli e do Azure DevOps, somente leitura; o PAT já está no `.env`) e Carreira
+  - pendências pequenas: priorizar a versão do perfil (Laravel 5.6) na busca da Biblioteca, "1 itens" no painel de fontes, confirmar antes de remover um docset

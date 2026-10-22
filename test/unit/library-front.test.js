@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DocReader, DocsCatalog, DocsInstalled, Fontes, Guardados, Library, SearchResults, libraryHref } from '../../public/js/components/Library.js';
 import { FEIRAS } from '../../public/js/state/feiras.js';
+import { Lesson } from '../../public/js/components/Lesson.js';
 
 const base = () => ({ q: '', tipos: ['docs', 'radar', 'licoes', 'noticias'], resultados: null, buscando: false, docs: null, filtro: '', reader: null, guardados: null });
 
@@ -146,5 +147,30 @@ describe('"Usar no trampo": rascunho', () => {
     const html = StudyCard({ item, uid: 'U', ia: { pronto: true }, guardado, formOpen: true, draft: { nota: 'meio <b>escrito</b>', projeto: 'P"1' } });
     assert.ok(html.includes('meio &lt;b&gt;escrito&lt;/b&gt;</textarea>') && html.includes('value="P&quot;1"'));
     assert.ok(StudyCard({ item, uid: 'U', ia: { pronto: true }, guardado, formOpen: true }).includes('antiga</textarea>'));
+  });
+});
+
+describe('Lição: quiz que faz pensar', () => {
+  const pergunta = { tipo: 'bug', pergunta: 'Onde está o problema?', codigo: '<?php $x = [];', opcoes: ['A', 'B', 'C', 'D'], correta: 2, comentarios: ['erra no A', 'erra no B', 'certo no C', 'erra no D'], explicacao: 'ideia' };
+  const licao = { titulo: 'L', nivel: 'intermediário', quiz: [pergunta] };
+
+  test('mostra o tipo, o código escapado e o botão Gerar de novo', () => {
+    const html = Lesson({ uid: 'U', entry: { licao }, view: { answers: {} } });
+    assert.match(html, /Ache o problema/);
+    assert.match(html, /&lt;\?php \$x = \[\];/);
+    assert.match(html, /data-act="est-study-redo"/);
+    assert.doesNotMatch(html, /erra no A/, 'comentários só depois de responder');
+  });
+
+  test('depois de responder, cada opção explica por que está certa ou onde erra', () => {
+    const html = Lesson({ uid: 'U', entry: { licao }, view: { answers: { 0: 1 } } });
+    for (const c of pergunta.comentarios) assert.match(html, new RegExp(c));
+  });
+
+  test('lição antiga, sem tipo, código nem comentários, continua funcionando', () => {
+    const antiga = { titulo: 'L', nivel: 'x', quiz: [{ pergunta: 'P', opcoes: ['a', 'b', 'c', 'd'], correta: 0, explicacao: 'e' }] };
+    const html = Lesson({ uid: 'U', entry: { licao: antiga }, view: { answers: { 0: 0 } } });
+    assert.match(html, /Certo!/);
+    assert.doesNotMatch(html, /les-q-tipo|les-opt-note/);
   });
 });

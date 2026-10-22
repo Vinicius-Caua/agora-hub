@@ -29,7 +29,7 @@ export const api = {
   estudos: () => request('/api/estudos/feed'),
   estudosRefresh: () => post('/api/estudos/refresh'),
   estudosIa: () => request('/api/estudos/ia'),
-  licao: (id) => post(`/api/estudos/licao/${id}`),
+  licao: (id, refazer = false) => post(`/api/estudos/licao/${id}${refazer ? '?refazer=1' : ''}`),
   licaoStatus: (id) => request(`/api/estudos/licao/${id}`),
   guardar: (id, body) => request(`/api/estudos/guardados/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   desguardar: (id) => request(`/api/estudos/guardados/${id}`, { method: 'DELETE' }),

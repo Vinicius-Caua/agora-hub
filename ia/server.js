@@ -43,16 +43,19 @@ const SCHEMA = {
     },
     quiz: {
       type: 'array',
-      minItems: 3,
-      maxItems: 3,
+      minItems: 5,
+      maxItems: 5,
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['pergunta', 'opcoes', 'correta', 'explicacao'],
+        required: ['tipo', 'pergunta', 'codigo', 'opcoes', 'correta', 'comentarios', 'explicacao'],
         properties: {
+          tipo: { type: 'string', enum: ['cenario', 'codigo', 'bug', 'comparacao', 'conceito'] },
           pergunta: str,
+          codigo: str, // trecho que a pergunta analisa; "" quando não tem
           opcoes: { type: 'array', items: str, minItems: 4, maxItems: 4 },
           correta: { type: 'integer', minimum: 0, maximum: 3 },
+          comentarios: { type: 'array', items: str, minItems: 4, maxItems: 4 }, // um por opção: por que está certa ou errada
           explicacao: str,
         },
       },
@@ -74,7 +77,14 @@ Como ensinar:
 - Escreva tudo em português do Brasil (termos técnicos consagrados podem ficar em inglês). O código pode ter identificadores em inglês.
 - Seja honesto: se o post for raso, só um anúncio ou uma discussão sem conteúdo, diga isso no conceito e ensine o tema de fundo que vale a pena aprender a partir dele.
 - O exemplo de código deve rodar em PHP 7.1 quando for PHP. Exercício com dicas progressivas (da mais sutil para a mais direta) e solução completa.
-- Quiz com exatamente 3 perguntas, 4 opções cada, "correta" é o índice (0 a 3) e a explicação diz por que.
+- Quiz com exatamente 5 perguntas de 4 opções ("correta" é o índice de 0 a 3). O quiz tem que fazer ele PENSAR, não reconhecer a resposta:
+  - Cobre aplicar e analisar, não decorar definição. Use no máximo 1 pergunta do tipo "conceito".
+  - Pelo menos 2 perguntas com trecho de código em "codigo" (tipo "codigo": o que acontece/imprime/retorna; tipo "bug": onde está o problema ou qual a causa). Fora delas, "codigo" é "".
+  - Pelo menos 1 pergunta "cenario" ligada à realidade dele (PHP 7.1, Laravel 5.6, legado, microsserviços em Node, Azure) com trade-off real, em que mais de uma opção parece razoável e só uma é a melhor naquele contexto.
+  - Distratores plausíveis: cada opção errada é um erro que um júnior comete de verdade (conceito vizinho confundido, versão errada do PHP/Laravel, efeito colateral esquecido, otimização no lugar errado). Nada de opção absurda, piada, "todas/nenhuma das anteriores".
+  - As 4 opções têm o mesmo formato, tamanho e tom. A correta não pode ser a mais longa nem a única que repete palavras do enunciado. Varie a posição da correta entre as perguntas.
+  - Calibre: quem só leu o conceito por cima deve errar pelo menos 2 das 5.
+  - "comentarios" tem 4 itens, um por opção, na mesma ordem: diz por que aquela opção está certa ou exatamente onde ela erra. "explicacao" fecha com a ideia que a pergunta queria testar.
 - "conceito" em markdown simples: parágrafos, **negrito**, \`código\` e listas com "- ".`;
 
 const CURAR_SCHEMA = {

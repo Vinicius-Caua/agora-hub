@@ -436,6 +436,8 @@ body.has-player .toasts { bottom: 90px; }
 .les-opt { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; background: var(--surface); }
 .les-opt:hover:not(:disabled) { background: var(--surface-2); }
 .les-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.les-opt-note { margin: 4px 0 2px 12px; font-size: 13px; color: var(--muted); }
+.les-q-tipo { display: inline-block; font: 700 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--t-violeta); margin-bottom: 4px; }
 .les-opt:disabled { cursor: default; color: var(--muted); }
 .les-opt.ok { border-color: var(--t-verde); color: var(--t-verde); background: color-mix(in srgb, var(--t-verde) 8%, var(--surface)); font-weight: 600; }
 .les-opt.bad { border-color: var(--t-vermelho); color: var(--t-vermelho); background: color-mix(in srgb, var(--t-vermelho) 8%, var(--surface)); }

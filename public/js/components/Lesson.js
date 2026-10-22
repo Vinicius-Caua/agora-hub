@@ -99,18 +99,26 @@ function Exercise({ exercicio }, view) {
   );
 }
 
-function Option(q, i, opt, answer, correta) {
+const TIPOS = { cenario: 'Cenário', codigo: 'Leia o código', bug: 'Ache o problema', comparacao: 'Compare', conceito: 'Conceito' };
+
+/** Depois de responder, cada opção mostra por que está certa ou onde erra (lições antigas não têm). */
+const OptionNote = (answered, comentario) => when(answered && comentario, () => `<p class="les-opt-note">${inline(comentario)}</p>`);
+
+function Option(q, i, opt, answer, item) {
   const answered = answer !== undefined;
+  const correta = item.correta;
   const cls = [answered && i === correta ? 'ok' : '', answered && i === answer && i !== correta ? 'bad' : ''].join(' ');
-  return `<li><button class="les-opt ${cls}" data-act="est-answer" data-q="${q}" data-o="${i}" ${answered ? 'disabled' : ''}>${inline(opt)}</button></li>`;
+  return `<li><button class="les-opt ${cls}" data-act="est-answer" data-q="${q}" data-o="${i}" ${answered ? 'disabled' : ''}>${inline(opt)}</button>${OptionNote(answered, item.comentarios?.[i])}</li>`;
 }
 
 function Question(item, q, answer) {
   const answered = answer !== undefined;
   const right = answer === item.correta;
   return `<div class="les-q">
+    ${when(TIPOS[item.tipo], () => `<span class="les-q-tipo">${TIPOS[item.tipo]}</span>`)}
     <p class="les-q-title"><strong>${q + 1}.</strong> ${inline(item.pergunta)}</p>
-    <ol class="les-opts" type="A">${item.opcoes.map((o, i) => Option(q, i, o, answer, item.correta)).join('')}</ol>
+    ${when(item.codigo, () => `<pre class="les-code"><code>${esc(item.codigo)}</code></pre>`)}
+    <ol class="les-opts" type="A">${item.opcoes.map((o, i) => Option(q, i, o, answer, item)).join('')}</ol>
     ${when(answered, () => `<p class="les-verdict ${right ? 'ok' : 'bad'}"><strong>${right ? 'Certo!' : 'Errado.'}</strong> ${inline(item.explicacao)}</p>`)}
   </div>`;
 }
@@ -137,7 +145,7 @@ export function Lesson({ uid, entry, view, seconds = 0 }) {
   const l = entry.licao;
   return join(
     '<div class="reader lesson">',
-    Head(uid, `<span class="les-level">${esc(l.nivel)}</span><span>Lição gerada pelo Claude${when(entry.segundos, ` em ${entry.segundos} s`)}</span>`),
+    Head(uid, `<span class="les-level">${esc(l.nivel)}</span><span>Lição gerada pelo Claude${when(entry.segundos, ` em ${entry.segundos} s`)}</span><button class="btn small ghost" data-act="est-study-redo" title="Descarta esta lição e pede outra ao Claude (usa a sua cota). Útil para lições com o quiz antigo, mais fácil.">Gerar de novo</button>`),
     `<h3 class="les-title">${esc(l.titulo)}</h3>`,
     Part('Conceito', markdown(l.conceito)),
     Part('Por que importa', markdown(l.porQueImporta)),
