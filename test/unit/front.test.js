@@ -7,6 +7,10 @@ import { QuoteItem, QuotesTicker, formatPct, formatPrice } from '../../public/js
 import { Reader } from '../../public/js/components/Reader.js';
 import { Section } from '../../public/js/components/Section.js';
 import { SourceRow, sourcesHealth } from '../../public/js/components/SourcesPanel.js';
+import { Sidebar } from '../../public/js/components/Sidebar.js';
+import { StudiesWelcome } from '../../public/js/components/StudiesWelcome.js';
+import { FEIRAS } from '../../public/js/state/feiras.js';
+import { TABS, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
 import { markText, matchesQuery } from '../../public/js/lib/search.js';
 import { splitSentences } from '../../public/js/player/sentences.js';
 import { nativeRate, playerRate } from '../../public/js/player/speed.js';
@@ -213,5 +217,54 @@ describe('lidas nos seletores', () => {
     assert.match(tec(escondendo).emptyMsg, /Tudo lido/);
     escondendo.keepVisible.add('abc');
     assert.equal(tec(escondendo).list.length, 1);
+  });
+});
+
+describe('rotas', () => {
+  test('lê as rotas conhecidas', () => {
+    assert.deepEqual(parseRoute('#/noticias/global', 'nacional'), { feira: 'noticias', tab: 'global' });
+    assert.deepEqual(parseRoute('#/noticias/favoritos', 'nacional'), { feira: 'noticias', tab: 'favoritos' });
+    assert.deepEqual(parseRoute('#/estudos', 'global'), { feira: 'estudos' });
+  });
+
+  test('vazio, desconhecido ou antigo cai na aba salva; aba salva inválida cai em nacional', () => {
+    for (const hash of ['', '#', '#/', '#/foo', '#/noticias/xyz', '#card-abc', '#/noticias']) {
+      assert.deepEqual(parseRoute(hash, 'global'), { feira: 'noticias', tab: 'global' }, hash);
+    }
+    for (const saved of ['estudos', '', undefined, 'lixo']) {
+      assert.deepEqual(parseRoute('', saved), { feira: 'noticias', tab: 'nacional' }, String(saved));
+    }
+  });
+
+  test('routeHash e routeForTab são o inverso de parseRoute', () => {
+    assert.equal(routeHash({ feira: 'noticias', tab: 'global' }), '#/noticias/global');
+    assert.equal(routeHash({ feira: 'estudos' }), '#/estudos');
+    for (const tab of TABS) assert.deepEqual(parseRoute(routeHash(routeForTab(tab)), 'nacional'), { feira: 'noticias', tab });
+  });
+});
+
+describe('lateral', () => {
+  const counts = { nacional: 650, global: 422, favoritos: 0 };
+
+  test('grupos, subgrupos com contagem e IDs', () => {
+    const html = Sidebar({ feiras: FEIRAS, route: { feira: 'noticias', tab: 'global' }, counts });
+    assert.match(html, /<span class="uid">LATERAL<\/span>/);
+    assert.match(html, /Feira de Notícias[\s\S]*NOTICIAS[\s\S]*Feira de Estudos[\s\S]*ESTUDOS/);
+    assert.match(html, /href="#\/noticias\/nacional"[^>]*>Nacional <span class="count">650<\/span>/);
+    assert.match(html, /href="#\/noticias\/global"[^>]*aria-current="page"/);
+    assert.doesNotMatch(html, /href="#\/noticias\/nacional"[^>]*aria-current/);
+    assert.match(html, /em breve/);
+  });
+
+  test('Estudos ativa marca o título da feira, não um subgrupo', () => {
+    const html = Sidebar({ feiras: FEIRAS, route: { feira: 'estudos' }, counts });
+    assert.match(html, /href="#\/estudos"[^>]*aria-current="page"/);
+    assert.equal((html.match(/aria-current/g) || []).length, 1);
+  });
+
+  test('boas-vindas de Estudos sem botões', () => {
+    const html = StudiesWelcome();
+    assert.match(html, /ESTUDOS/);
+    assert.doesNotMatch(html, /<button|data-act=/);
   });
 });
