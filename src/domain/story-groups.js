@@ -20,11 +20,19 @@ function jaccard(a, b) {
 
 const time = (item) => Date.parse(item.publishedAt);
 
-/** Mesma história: fontes diferentes, até 72 h de distância, mesmo link ou títulos parecidos. */
+/** Mesma história: fontes diferentes, mesmo link ou títulos parecidos (a janela de 72 h é do laço). */
 function sameStory(a, b) {
   if (a.item.sourceId === b.item.sourceId) return false;
-  if (Math.abs(time(a.item) - time(b.item)) > WINDOW_MS) return false;
   return a.link === b.link || jaccard(a.words, b.words) >= MIN_JACCARD;
+}
+
+/** Pares candidatos: em ordem de tempo, cada item só se compara com os que vêm em até 72 h. */
+function forEachPairInWindow(nodes, visit) {
+  const order = nodes.map((_, i) => i).filter((i) => !Number.isNaN(nodes[i].t)).sort((a, b) => nodes[a].t - nodes[b].t);
+  for (let x = 0; x < order.length; x++) {
+    const i = order[x];
+    for (let y = x + 1; y < order.length && nodes[order[y]].t - nodes[i].t <= WINDOW_MS; y++) visit(i, order[y]);
+  }
 }
 
 /**
@@ -33,20 +41,27 @@ function sameStory(a, b) {
  * Devolve [{ lead, others }] na ordem em que o líder aparece em `items`.
  */
 export function groupStories(items, { weightOf = () => 0 } = {}) {
-  const nodes = items.map((item) => ({ item, words: significantWords(item.title), link: normalizeLink(item.link) }));
+  const nodes = items.map((item) => ({ item, t: time(item), words: significantWords(item.title), link: normalizeLink(item.link) }));
   const parent = nodes.map((_, i) => i);
   const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) if (sameStory(nodes[i], nodes[j])) parent[find(j)] = find(i);
-  }
+  // A raiz é sempre o menor índice: o grupo sai na posição do primeiro membro em `items`.
+  const union = (i, j) => {
+    const [a, b] = [find(i), find(j)];
+    if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+  };
+  forEachPairInWindow(nodes, (i, j) => sameStory(nodes[i], nodes[j]) && union(i, j));
   const buckets = new Map();
-  nodes.forEach((n, i) => buckets.set(find(i), [...(buckets.get(find(i)) || []), n.item]));
-  const better = (a, b) => weightOf(b) - weightOf(a) || time(a) - time(b);
+  nodes.forEach((n, i) => {
+    const root = find(i);
+    if (!buckets.has(root)) buckets.set(root, []);
+    buckets.get(root).push(n);
+  });
+  const better = (a, b) => weightOf(b.item) - weightOf(a.item) || a.t - b.t;
   return items
     .map((_, i) => buckets.get(i))
     .filter(Boolean)
     .map((members) => {
-      const [lead, ...others] = [...members].sort(better);
+      const [lead, ...others] = [...members].sort(better).map((n) => n.item);
       return { lead, others };
     });
 }

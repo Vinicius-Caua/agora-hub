@@ -8,12 +8,15 @@ export function createNewsRepository(dataDir) {
     meta: { editionAt: null, editionDate: null, lastFetchAt: null, sources: {} },
   });
   const { items, meta } = file.data;
+  let revision = 0; // muda a cada escrita: quem guarda cálculo em cache (Radar) sabe quando refazer
+  const touch = (result) => (revision++, result);
 
   return {
     all: () => Object.values(items),
-    get: (id) => items[id] || null,
-    put: (item) => (items[item.id] = item),
-    remove: (id) => delete items[id],
+    get: (id) => (Object.hasOwn(items, id) ? items[id] : null),
+    put: (item) => touch((items[item.id] = item)),
+    remove: (id) => touch(Object.hasOwn(items, id) && delete items[id]),
+    revision: () => revision,
     meta: () => meta,
     updateMeta: (patch) => Object.assign(meta, patch),
     sourceStatus: (id) => meta.sources[id] || null,
@@ -23,7 +26,7 @@ export function createNewsRepository(dataDir) {
       const keep = new Set(ids);
       for (const id of Object.keys(meta.sources)) if (!keep.has(id)) delete meta.sources[id];
     },
-    save: () => file.save(),
+    save: () => touch(file.save()),
     flush: () => file.flush(),
   };
 }

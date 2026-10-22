@@ -512,6 +512,52 @@ describe('perfil.json inválido', () => {
   });
 });
 
+describe('Radar: ranked() em cache (I7)', () => {
+  const WORDS = 'alpha beta gamma delta epsilon zeta theta iota kappa lambda sigma omega'.split(' ');
+  const bulk = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `i${i}`,
+      sourceId: `s${i % 40}`,
+      source: 'S',
+      title: `${WORDS[i % 12]} ${WORDS[(i * 7) % 12]} ${WORDS[(i * 5) % 12]} release notes ${i}`,
+      summary: '',
+      link: `https://s${i % 40}.dev/${i}`,
+      area: 'php',
+      publishedAt: new Date(NOW - (i % 336) * 3600000).toISOString(),
+    }));
+  const revRepo = (items) => {
+    const repo = memoryNews(items);
+    let rev = 0;
+    const { put, save } = repo;
+    return { ...repo, revision: () => rev, put: (i) => (rev++, put(i)), save: () => (rev++, save()) };
+  };
+
+  test('3000 itens ordenam e agrupam em tempo razoável', () => {
+    const studies = createStudies({ repo: revRepo(bulk(3000)), collect: { isRunning: () => false }, retentionDays: 14, now, log: () => {} });
+    const started = performance.now();
+    const list = studies.ranked();
+    const ms = performance.now() - started;
+    assert.equal(list.length, 3000);
+    assert.ok(ms < 400, `ranked() levou ${ms.toFixed(0)} ms`);
+  });
+
+  test('a segunda chamada vem do cache; put e mudança no perfil invalidam', () => {
+    const repo = revRepo(bulk(50));
+    let perfil = { palavras: {} };
+    let reads = 0;
+    const readPerfil = () => (reads++, perfil);
+    const studies = createStudies({ repo, collect: { isRunning: () => false }, retentionDays: 14, readPerfil, now, log: () => {} });
+    const first = studies.ranked();
+    assert.equal(studies.ranked()[0], first[0], 'deveria reaproveitar os mesmos objetos');
+    repo.put({ ...bulk(1)[0], id: 'novo', title: 'kotlin coroutines deep dive guide', link: 'https://k.dev/x' });
+    assert.ok(studies.ranked().some((i) => i.id === 'novo'));
+    const before = studies.ranked().find((i) => i.id === 'novo').score;
+    perfil = { palavras: { kotlin: 5 } };
+    assert.ok(studies.ranked().find((i) => i.id === 'novo').score > before);
+    assert.ok(reads > 0);
+  });
+});
+
 /** Repositório de fila em memória, no formato do arquivo (fila.json). */
 const memoryFila = (jobs = []) => ({ jobs, save() {}, flush() {} });
 const tick = () => new Promise((resolve) => setImmediate(resolve));

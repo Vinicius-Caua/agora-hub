@@ -30,19 +30,32 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
       .map((item) => ({ ...item, summary: cleanSummary(item.summary) }));
   }
 
-  /**
-   * Itens com `grupoId` (id do líder da mesma história em várias fontes) e `score` (relevância para o perfil).
-   * Perfil e pesos das fontes são relidos a cada pedido.
-   */
-  function ranked() {
-    const perfil = readPerfil();
-    const pesos = new Map(readSources().map((f) => [f.id, Number(f.peso) || 0]));
+  function compute(perfil, pesos) {
     const weightOf = (item) => pesos.get(item.sourceId) || 0;
     const t = now();
     return groupStories(list(), { weightOf }).flatMap(({ lead, others }) => {
       const members = [lead, ...others];
       return members.map((item) => ({ ...item, grupoId: lead.id, score: blendScore(scoreItem(item, perfil, { now: t, groupSize: members.length, sourceWeight: weightOf(item) }), item.notaIa) }));
     });
+  }
+
+  let memo = { key: null, list: [] };
+  // Sem `revision` no repositório não há como saber se mudou: recalcula sempre.
+  const revisionOf = () => (repo.revision ? repo.revision() : Symbol('sem-revisao'));
+
+  /**
+   * Itens com `grupoId` (id do líder da mesma história em várias fontes) e `score` (relevância para o perfil).
+   * Perfil e pesos das fontes são relidos a cada pedido; o cálculo só refaz quando o repositório
+   * (revisão), o perfil, os pesos ou o minuto mudam.
+   */
+  function ranked() {
+    const perfil = readPerfil();
+    const fontes = readSources();
+    const pesos = new Map(fontes.map((f) => [f.id, Number(f.peso) || 0]));
+    const key = [revisionOf(), JSON.stringify(perfil), JSON.stringify([...pesos]), Math.floor(now() / 60000)];
+    const same = memo.key && key.every((k, i) => k === memo.key[i]);
+    if (!same) memo = { key, list: compute(perfil, pesos) };
+    return memo.list.slice();
   }
 
   /** Fontes com o status da última coleta (para o painel de fontes da feira). */
