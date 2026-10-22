@@ -258,4 +258,62 @@ describe('interface', { skip }, () => {
       await page.fechar();
     }
   });
+
+  test('COTACOES mostra os ativos com variação colorida e o que falhou', async () => {
+    const page = await abrir();
+    try {
+      await page.waitForSelector('#quotes-bar:not([hidden]) .quote');
+      assert.deepEqual(await texts(page, '.quote .q-name'), ['Ibovespa', 'Dólar', 'Quebrada']);
+      assert.equal(await text(page, '.quote.up .q-chg'), '▲ +1,01%');
+      assert.equal(await text(page, '.quote.down .q-price'), 'R$ 5,040');
+      assert.equal(await text(page, '.quote.err .q-price'), '—');
+      assert.equal(await text(page, '.quotes-bar .uid'), 'COTACOES');
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('marcar como lida, "Esconder lidas" e leitura automática ao abrir', async () => {
+    // Começa do zero: outros testes abrem matérias, o que já marca como lida
+    const { items } = (await p.api('/api/feed')).body;
+    const ids = items.map((i) => i.id);
+    await Promise.all(ids.map((id) => p.api(`/api/reads/${id}`, { method: 'DELETE' })));
+    const page = await abrir();
+    try {
+      const congresso = cardBy('Congresso discute');
+      const lerBtn = async () => (await page.waitForSelector(congresso)).$('[data-act="read"]');
+      await (await lerBtn()).click();
+      await page.waitForFunction(() => [...document.querySelectorAll('.card.is-read')].some((c) => c.textContent.includes('Congresso discute')));
+      assert.equal(await (await lerBtn()).evaluate((b) => b.getAttribute('aria-pressed')), 'true');
+      assert.ok((await texts(page, '.section-head .count')).some((t) => /não lida/.test(t)));
+      await waitFor(async () => (await p.api('/api/feed')).body.lidas.length === 1, { what: 'lida salva no servidor' });
+
+      await page.click('#f-hide-read');
+      await page.waitForFunction(() => ![...document.querySelectorAll('.card-title')].some((t) => t.textContent.includes('Congresso discute')));
+      assert.equal(await page.$eval('#f-hide-read', (b) => b.getAttribute('aria-pressed')), 'true');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#sections .card');
+      assert.ok(!(await texts(page, '.card-title')).some((t) => t.includes('Congresso discute')), 'escolha persiste');
+
+      // Abrir a matéria marca como lida, mas o card fica na tela nesta visita
+      const camara = await page.waitForSelector(cardBy('Câmara aprova'));
+      await (await camara.$('.card-actions [data-act="toggle"]')).click();
+      await page.waitForSelector('.reader .reader-body p');
+      await page.waitForFunction(() => [...document.querySelectorAll('.card.is-read')].some((c) => c.textContent.includes('Câmara aprova')));
+
+      await page.click('#f-hide-read');
+      await (await lerBtn()).click();
+      await page.waitForFunction(() => ![...document.querySelectorAll('.card.is-read')].some((c) => c.textContent.includes('Congresso discute')));
+      await waitFor(async () => (await p.api('/api/feed')).body.lidas.length === 1, { what: 'desmarcar no servidor' });
+
+      const sec = '#sec-nacional-geral';
+      await page.click(`${sec} [data-act="read-section"]`);
+      await page.waitForFunction((s) => !document.querySelector(`${s} [data-act="read-section"]`), {}, sec);
+      await page.waitForSelector('.toast button');
+      assert.equal(await text(page, '.toast button'), 'Desfazer');
+      assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
 });

@@ -17,8 +17,11 @@ import { useListen } from './hooks/useListen.js';
 import { useLive } from './hooks/useLive.js';
 import { useNavigation } from './hooks/useNavigation.js';
 import { useIds, useTheme } from './hooks/usePreferences.js';
+import { useQuotes } from './hooks/useQuotes.js';
+import { useReads } from './hooks/useReads.js';
 import { useSectionLang } from './hooks/useSectionLang.js';
 import { initPlayer, onPlayerChange } from './player/player.js';
+import { state } from './state/state.js';
 import { refreshRelativeTimes, renderAll, syncListenButtons } from './views/render.js';
 
 const CLOCK_MS = 60000;
@@ -31,13 +34,22 @@ const listen = useListen();
 const sectionLang = useSectionLang();
 const navigation = useNavigation({ article });
 const live = useLive({ feed, navigation });
+const reads = useReads();
+const quotes = useQuotes();
 
 /** Card e seção de onde veio o clique. */
 const target = (btn) => ({ id: btn.closest('.card')?.dataset.id, key: sectionKeyOf(btn) });
 
 function bindSections() {
   onAction($('#sections'), {
-    toggle: (btn) => article.toggle(target(btn).id, target(btn).key),
+    toggle(btn) {
+      const { id, key } = target(btn);
+      if (!state.expanded.has(id)) reads.opened(id);
+      article.toggle(id, key);
+    },
+    read: (btn) => reads.toggle(target(btn).id),
+    'read-section': (btn) => reads.section(btn.dataset.key),
+    site: (btn) => reads.opened(target(btn).id),
     fav: (btn) => favorites.toggle(target(btn).id),
     lang: (btn) => sectionLang.toggle(btn.dataset.key),
     'listen-article': (btn) => listen.article(target(btn).id, target(btn).key),
@@ -69,6 +81,7 @@ function bindFilters() {
     if (chip) filters.toggleTag(chip.dataset.tag);
   });
   $('#f-clear').addEventListener('click', filters.clear);
+  $('#f-hide-read').addEventListener('click', reads.toggleHide);
 }
 
 function bindToolbar() {
@@ -78,7 +91,10 @@ function bindToolbar() {
     const tab = e.target.closest('.tab');
     if (tab) navigation.setTab(tab.dataset.tab);
   });
-  $('#btn-refresh').addEventListener('click', feed.refresh);
+  $('#btn-refresh').addEventListener('click', () => {
+    feed.refresh();
+    quotes.load();
+  });
   $('#btn-ids').addEventListener('click', ids.toggle);
   $('#btn-theme').addEventListener('click', theme.next);
 }
@@ -93,6 +109,7 @@ async function init() {
   await feed.loadAll().catch((e) => toast(`Não foi possível carregar: ${e.message}`));
   renderAll();
   live.start();
+  quotes.start();
   setInterval(refreshRelativeTimes, CLOCK_MS);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

@@ -3,6 +3,7 @@ import { Card } from '../components/Card.js';
 import { Dateline } from '../components/Dateline.js';
 import { ListenButton, listenLabel } from '../components/ListenButton.js';
 import { LiveItem, liveSubtitle } from '../components/LiveList.js';
+import { QuoteItem } from '../components/Quotes.js';
 import { Reader } from '../components/Reader.js';
 import { Section } from '../components/Section.js';
 import { SourceOptions, SourceRow, sourcesHealth } from '../components/SourcesPanel.js';
@@ -27,6 +28,7 @@ import {
   sectionLists,
   sourceNames,
   sourcesByHealth,
+  unreadCount,
 } from '../state/selectors.js';
 import { state } from '../state/state.js';
 
@@ -70,6 +72,7 @@ function cardHtml(item, uid, key) {
     badge: { foreign, translated, lang, tag: langTag(item) },
     expanded,
     fav: state.favIds.has(item.id),
+    read: state.readIds.has(item.id),
     isNew: state.newIds.has(item.id),
     reader: expanded ? readerHtml(item, uid, key) : '',
     highlight: highlightQuery,
@@ -86,6 +89,7 @@ function sectionHtml(section) {
     lang: sectionLang(section.key),
     hasForeign: section.list.some(isForeign),
     listenButton: listenButton(`sec|${section.key}`, 'listen-section', 'Ouvir as manchetes desta seção'),
+    unread: unreadCount(state, section.list),
   });
 }
 
@@ -117,6 +121,7 @@ export function renderLive() {
         title: displayTitle(item, sectionLang(`${item.regiao}-${item.area}`)),
         isNew: state.newIds.has(item.id),
         isFresh: Boolean(editionAt) && Date.parse(item.firstSeenAt) > editionAt,
+        isRead: state.readIds.has(item.id),
         highlight: highlightQuery,
       }),
     )
@@ -147,6 +152,12 @@ export function renderTagChips() {
   $('#f-tags').innerHTML = TagChips({ tags: state.tags, selected: state.filters.tags });
 }
 
+/** Faixa COTACOES: some se não houver cotações (desligadas ou sem rede). */
+export function renderQuotes() {
+  $('#quotes-bar').hidden = !state.quotes.length;
+  $('#quotes').innerHTML = state.quotes.map(QuoteItem).join('');
+}
+
 export function renderConnection() {
   const conn = $('#conn');
   conn.classList.toggle('on', state.connected);
@@ -160,6 +171,7 @@ export function renderAll() {
   renderLive();
   renderConnection();
   $('#f-clear').hidden = !filtersActive(state.filters);
+  $('#f-hide-read').setAttribute('aria-pressed', String(state.hideRead));
 }
 
 /** Campos da barra de filtros refletem o estado (ex.: depois de "Limpar filtros"). */

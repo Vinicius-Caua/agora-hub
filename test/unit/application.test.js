@@ -3,8 +3,10 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCollectNews } from '../../src/application/collect-news.js';
 import { createFavorites } from '../../src/application/favorites.js';
+import { createGetQuotes } from '../../src/application/get-quotes.js';
 import { createNewsroom } from '../../src/application/newsroom.js';
 import { createPruneNews } from '../../src/application/prune-news.js';
+import { createReads } from '../../src/application/reads.js';
 import { createTranslateArticle } from '../../src/application/translate-article.js';
 import { createTranslateHeadlines } from '../../src/application/translate-headlines.js';
 
@@ -86,7 +88,7 @@ describe('coleta', () => {
 });
 
 describe('limpeza', () => {
-  test('tira vencidas e apaga o texto salvo, menos de favoritos', () => {
+  test('tira vencidas e apaga o texto salvo e a marca de lida, menos de favoritos', () => {
     const news = memoryNews([
       { id: 'velha', publishedAt: hoursAgo(24 * 5) },
       { id: 'fav', publishedAt: hoursAgo(24 * 5) },
@@ -94,10 +96,13 @@ describe('limpeza', () => {
     ]);
     const articles = memoryArticles();
     ['velha', 'fav'].forEach((id) => articles.write({ id }));
-    const prune = createPruneNews({ news, favorites: { has: (id) => id === 'fav' }, articles, retentionDays: 3, now });
+    const lidas = new Set(['velha', 'fav', 'nova']);
+    const reads = { remove: (id) => lidas.delete(id) };
+    const prune = createPruneNews({ news, favorites: { has: (id) => id === 'fav' }, articles, reads, retentionDays: 3, now });
     assert.equal(prune(), 2);
     assert.deepEqual(news.all().map((i) => i.id), ['nova']);
     assert.deepEqual([...articles.map.keys()], ['fav']);
+    assert.deepEqual([...lidas], ['fav', 'nova']);
   });
 });
 
@@ -150,6 +155,58 @@ describe('favoritos', () => {
     assert.equal(favorites.add('x'), true);
     assert.deepEqual(favorites.list(), [{ id: 'x', title: 'X', savedAt: new Date(NOW).toISOString() }]);
     assert.deepEqual(fetched, ['x']);
+  });
+});
+
+describe('lidas', () => {
+  test('marca só notícias conhecidas (painel ou favoritos), sem repetir', () => {
+    const saved = new Map();
+    const repo = { ids: () => [...saved.keys()], add: (ids, at) => ids.forEach((id) => saved.set(id, at)), remove: (id) => saved.delete(id) };
+    const reads = createReads({ reads: repo, news: memoryNews([{ id: 'a' }]), favorites: { has: (id) => id === 'fav' }, now });
+    assert.equal(reads.mark(['a', 'a', 'fav', 'sumiu']), 2);
+    assert.deepEqual(reads.ids(), ['a', 'fav']);
+    assert.equal(saved.get('a'), new Date(NOW).toISOString());
+    assert.equal(reads.mark(['sumiu']), 0);
+    reads.unmark('a');
+    assert.deepEqual(reads.ids(), ['fav']);
+  });
+});
+
+describe('cotações', () => {
+  const defs = [
+    { id: 'ibov', nome: 'Ibovespa', simbolo: '^BVSP', casas: 0 },
+    { id: 'x', nome: 'X', simbolo: 'X' },
+  ];
+  const market = (calls) => ({
+    enabled: true,
+    quote: async (s) => {
+      calls.push(s);
+      if (s === 'X') throw new Error('HTTP 404');
+      return { price: 110, previousClose: 100, currency: 'BRL', time: null };
+    },
+  });
+
+  test('calcula variação, marca erro por ativo e guarda por um tempo', async () => {
+    const calls = [];
+    let t = NOW;
+    const getQuotes = createGetQuotes({ configFiles: { readQuotes: () => defs }, market: market(calls), ttlMs: 60000, now: () => t });
+    const [ibov, x] = await getQuotes();
+    assert.deepEqual([ibov.change, ibov.changePct, ibov.direction, ibov.casas], [10, 10, 1, 0]);
+    assert.deepEqual(x, { id: 'x', nome: 'X', simbolo: 'X', error: 'HTTP 404' });
+    await getQuotes();
+    assert.equal(calls.length, 2, 'dentro do prazo usa o que guardou');
+    t += 60001;
+    await getQuotes();
+    assert.equal(calls.length, 4);
+  });
+
+  test('pedidos simultâneos fazem uma consulta só; desligado devolve vazio', async () => {
+    const calls = [];
+    const getQuotes = createGetQuotes({ configFiles: { readQuotes: () => defs }, market: market(calls), ttlMs: 60000, now });
+    await Promise.all([getQuotes(), getQuotes()]);
+    assert.equal(calls.length, 2);
+    const off = createGetQuotes({ configFiles: { readQuotes: () => defs }, market: { enabled: false }, ttlMs: 1, now });
+    assert.deepEqual(await off(), []);
   });
 });
 

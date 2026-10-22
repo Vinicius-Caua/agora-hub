@@ -8,7 +8,7 @@ import { renderAll, renderSources, renderTagChips } from '../views/render.js';
 export function useFeed() {
   async function loadFeed() {
     const data = await api.feed();
-    Object.assign(state, { items: data.items, meta: data.meta, favIds: new Set(data.favoritos) });
+    Object.assign(state, { items: data.items, meta: data.meta, favIds: new Set(data.favoritos), readIds: new Set(data.lidas || []) });
   }
 
   async function loadFavorites() {

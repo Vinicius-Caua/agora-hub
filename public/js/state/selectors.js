@@ -34,7 +34,13 @@ export function passFilters(filters, item, now = Date.now()) {
 
 export const filtersActive = ({ q, source, tags, hours }) => Boolean(q || source || tags.size || hours !== 24);
 
-export const countByRegion = (state, regiao) => state.items.filter((i) => i.regiao === regiao && passFilters(state.filters, i)).length;
+/** Lida e escondida pelo "Esconder lidas" (as abertas nesta visita continuam aparecendo). */
+export const isHiddenRead = (state, item) => state.hideRead && state.readIds.has(item.id) && !state.keepVisible.has(item.id);
+
+export const unreadCount = (state, list) => list.filter((i) => !state.readIds.has(i.id)).length;
+
+export const countByRegion = (state, regiao) =>
+  state.items.filter((i) => i.regiao === regiao && passFilters(state.filters, i) && !isHiddenRead(state, i)).length;
 
 function favoritesSection(state) {
   // Favoritos não vencem: o período não conta; com busca ativa, valem os demais filtros
@@ -56,14 +62,17 @@ function regionSections(state) {
   const sigla = TAB_SIGLA[state.tab];
   const pool = state.items.filter((i) => i.regiao === state.tab && passFilters(state.filters, i));
   const emptyMsg = filtersActive(state.filters) ? 'Nada com esses filtros.' : 'Sem notícias nesta seção ainda. Clique em Atualizar.';
-  return AREAS.map((a) => ({
-    key: `${state.tab}-${a.id}`,
-    area: a.id,
-    title: a.nome,
-    uidPrefix: `${sigla}-${a.sigla}`,
-    list: pool.filter((i) => i.areas.includes(a.id)),
-    emptyMsg,
-  }));
+  return AREAS.map((a) => {
+    const all = pool.filter((i) => i.areas.includes(a.id));
+    return {
+      key: `${state.tab}-${a.id}`,
+      area: a.id,
+      title: a.nome,
+      uidPrefix: `${sigla}-${a.sigla}`,
+      list: all.filter((i) => !isHiddenRead(state, i)),
+      emptyMsg: all.length ? 'Tudo lido por aqui. Desligue “Esconder lidas” para ver de novo.' : emptyMsg,
+    };
+  });
 }
 
 /** Seções da aba atual, cada uma com sua lista já filtrada. */

@@ -3,11 +3,11 @@ import { Router } from 'express';
 const STALE_MS = 2 * 60000;
 
 /** Feed, tags, fontes, coleta manual e o canal ao vivo. */
-export function feedRoutes({ listFeed, favorites, panelStatus, collect, configFiles, news, newsroom, hub }) {
+export function feedRoutes({ listFeed, favorites, reads, panelStatus, collect, configFiles, news, newsroom, hub }) {
   const router = Router();
 
   router.get('/feed', (req, res) => {
-    res.json({ meta: panelStatus(), items: listFeed({ hours: req.query.hours }), favoritos: favorites.ids() });
+    res.json({ meta: panelStatus(), items: listFeed({ hours: req.query.hours }), favoritos: favorites.ids(), lidas: reads.ids() });
   });
 
   router.get('/tags', (_req, res) => res.json(collect.tagList()));

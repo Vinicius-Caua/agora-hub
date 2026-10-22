@@ -144,6 +144,19 @@ html.pre-no-ids .uid { display: none; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 50%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 
 /* ---------- Abas ---------- */
+/* COTACOES */
+.quotes-bar { background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.quotes-bar .wrap { display: flex; align-items: center; gap: 12px; }
+.quotes { list-style: none; margin: 0; padding: 7px 0; display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.quotes::-webkit-scrollbar { display: none; }
+.quote { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-size: 12.5px; cursor: default; }
+.q-name { color: var(--muted); font-weight: 600; }
+.q-price { font: 600 12.5px var(--mono); color: var(--ink); }
+.q-chg { font: 600 11.5px var(--mono); color: var(--muted); }
+.quote.up .q-chg { color: var(--t-verde); }
+.quote.down .q-chg { color: var(--t-vermelho); }
+.quote.err .q-price { color: var(--muted); }
+
 .tabs-bar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .tabs-bar .wrap { display: flex; align-items: center; gap: 4px; }
 .tab {
@@ -225,6 +238,12 @@ html.pre-no-ids .uid { display: none; }
 .card-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .card-actions .fav[aria-pressed='true'] { color: var(--live); border-color: color-mix(in srgb, var(--live) 40%, var(--line)); }
 .card-actions .fav[aria-pressed='true'] svg { fill: currentColor; }
+.card-actions .read[aria-pressed='true'] { color: var(--t-verde); border-color: color-mix(in srgb, var(--t-verde) 40%, var(--line)); }
+/* Lida: apagada, mas legível; volta ao normal no hover ou com o leitor aberto */
+.card.is-read .card-main, .card.is-read .card-top, .card.is-read .thumb { opacity: 0.55; transition: opacity 0.15s; }
+.card.is-read:hover .card-main, .card.is-read:hover .card-top, .card.is-read:hover .thumb,
+.card.is-read:has(.reader) .card-main, .card.is-read:has(.reader) .card-top, .card.is-read:has(.reader) .thumb { opacity: 1; }
+.live-item.is-read .t { color: var(--muted); font-weight: 500; }
 .thumb { grid-column: 2; grid-row: 1 / span 2; width: 120px; height: 84px; object-fit: cover; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); }
 
 /* ---------- Leitor (matéria expandida) ---------- */

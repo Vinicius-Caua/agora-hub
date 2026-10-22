@@ -25,10 +25,14 @@ export const config = {
   ltTarget: env.LT_TARGET || 'pt',
   // Voz local (Piper) para o leitor em voz alta (deixe vazio para usar só as vozes do navegador)
   vozUrl: serviceUrl(env.VOZ_URL, 'http://voz:5000'),
+  // Cotações do topo (Yahoo Finance; deixe vazio para desligar) e por quantos minutos guardar
+  cotacoesUrl: serviceUrl(env.COTACOES_URL, 'https://query1.finance.yahoo.com'),
+  cotacoesCacheMin: num(env.COTACOES_CACHE_MIN, 2),
   dataDir: env.DATA_DIR || path.join(ROOT, 'data'),
   fontesFile: env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),
   tagsFile: env.TAGS_FILE || path.join(ROOT, 'config', 'tags.json'),
   filtrosFile: env.FILTROS_FILE || path.join(ROOT, 'config', 'filtros.json'),
+  cotacoesFile: env.COTACOES_FILE || path.join(ROOT, 'config', 'cotacoes.json'),
   fetchConcurrency: num(env.FETCH_CONCURRENCY, 6),
   fetchTimeoutMs: num(env.FETCH_TIMEOUT_MS, 15000),
   userAgent: env.USER_AGENT || 'Mozilla/5.0 (X11; Linux x86_64) FeiraDeNoticias/0.1 (leitor pessoal de RSS)',

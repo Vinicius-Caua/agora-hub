@@ -12,10 +12,11 @@ function readOptionalJson(file) {
 }
 
 /** Arquivos editáveis em config/: relidos a cada coleta, sem reiniciar. */
-export function createConfigFiles({ fontesFile, tagsFile, filtrosFile }) {
+export function createConfigFiles({ fontesFile, tagsFile, filtrosFile, cotacoesFile }) {
   return {
     readSources: () => readJson(fontesFile).fontes.filter((f) => f.ativo !== false),
     readTags: () => readJson(tagsFile),
     readFilters: () => readOptionalJson(filtrosFile),
+    readQuotes: () => (readOptionalJson(cotacoesFile).cotacoes || []).filter((c) => c.ativo !== false),
   };
 }

@@ -8,24 +8,30 @@ function TranslatorButton({ key, lang }) {
   return `<button class="btn small" data-act="lang" data-key="${key}" aria-pressed="${on}" title="${title}">${ICON.lang}Tradutor</button>`;
 }
 
+const ReadSectionButton = ({ key, unread }) =>
+  when(unread > 0, `<button class="btn small" data-act="read-section" data-key="${key}" title="Marcar as ${unread} não lidas desta seção">${ICON.check}Marcar seção como lida</button>`);
+
+const countText = (total, unread) => plural(total, 'notícia', 'notícias') + (unread < total ? ` · ${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : '');
+
 const MoreButton = ({ key, rest, page }) =>
   when(rest > 0, `<div class="section-foot"><button class="btn small" data-act="more" data-key="${key}">Mostrar mais ${Math.min(rest, page)} de ${rest}</button></div>`);
 
 /**
  * Seção de uma aba (ex.: NAC-TEC).
  * props: section ({ key, area, title, uidPrefix, list, emptyMsg }), cards (HTML), rest, page,
- *        lang, hasForeign, listenButton (HTML)
+ *        lang, hasForeign, listenButton (HTML), unread
  */
-export function Section({ section, cards, rest, page, lang, hasForeign, listenButton }) {
+export function Section({ section, cards, rest, page, lang, hasForeign, listenButton, unread = section.list.length }) {
   const { key, area, title, uidPrefix, list, emptyMsg } = section;
   return `
   <section class="section" data-area="${area}" id="sec-${key}">
     <header class="section-head">
       <span class="rule"></span>
       <h2>${esc(title)}</h2>
-      <span class="count">${plural(list.length, 'notícia', 'notícias')}</span>
+      <span class="count">${countText(list.length, unread)}</span>
       <span class="uid">${uidPrefix}</span>
       ${when(list.length, listenButton)}
+      ${ReadSectionButton({ key, unread })}
       ${when(hasForeign, () => TranslatorButton({ key, lang }))}
     </header>
     ${cards || `<div class="empty">${emptyMsg}</div>`}

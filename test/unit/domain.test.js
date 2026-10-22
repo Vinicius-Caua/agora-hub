@@ -6,6 +6,7 @@ import { addTranslatedBlocks, createArticle, translatedCount } from '../../src/d
 import { createContentFilter } from '../../src/domain/content-filter.js';
 import { isEditionDue } from '../../src/domain/edition.js';
 import { normalizeLink } from '../../src/domain/link.js';
+import { createQuote } from '../../src/domain/quote.js';
 import { createNewsItem, findDuplicateIds, mergeNewsItem, needsTranslation, pickImage } from '../../src/domain/news-item.js';
 import { createTagger } from '../../src/domain/tagger.js';
 import { stripHtml, truncate } from '../../src/domain/text.js';
@@ -153,5 +154,23 @@ describe('matéria e edição', () => {
     assert.equal(isEditionDue({ date: '2026-10-16', time: '05:59' }, cfg), false);
     assert.equal(isEditionDue({ date: '2026-10-16', time: '06:00' }, cfg), true);
     assert.equal(isEditionDue({ date: '2026-10-16', time: '09:00' }, { ...cfg, editionDate: '2026-10-16' }), false);
+  });
+});
+
+describe('cotação', () => {
+  const def = { id: 'd', nome: 'Dólar', simbolo: 'BRL=X', casas: 3 };
+
+  test('variação absoluta, percentual e direção', () => {
+    const q = createQuote(def, { price: 5.0, previousClose: 5.1, currency: 'BRL', time: null });
+    assert.ok(Math.abs(q.change + 0.1) < 1e-9);
+    assert.ok(Math.abs(q.changePct + 1.9608) < 0.001);
+    assert.equal(q.direction, -1);
+    assert.equal(q.casas, 3);
+  });
+
+  test('variação que arredonda para 0,00% conta como estável; casas padrão 2', () => {
+    const q = createQuote({ ...def, casas: undefined }, { price: 100.001, previousClose: 100, currency: 'USD' });
+    assert.equal(q.direction, 0);
+    assert.equal(q.casas, 2);
   });
 });

@@ -44,6 +44,14 @@
       </div>
     </header>
 
+    <!-- COTACOES -->
+    <div class="quotes-bar" id="quotes-bar" hidden>
+      <div class="wrap">
+        <ul class="quotes" id="quotes" aria-label="Cotações"></ul>
+        <span class="uid">COTACOES</span>
+      </div>
+    </div>
+
     <!-- ABAS -->
     <nav class="tabs-bar" aria-label="Regiões">
       <div class="wrap" role="tablist" id="tabs">
@@ -76,6 +84,10 @@
             <span class="sr-only">Fonte</span>
             <select id="f-source"><option value="">Todas as fontes</option></select>
           </label>
+          <button class="btn small" id="f-hide-read" aria-pressed="false" title="Esconder as notícias já lidas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+            Esconder lidas
+          </button>
           <button class="btn small ghost" id="f-clear" hidden>Limpar filtros</button>
           <span class="uid">FILTROS</span>
         </div>

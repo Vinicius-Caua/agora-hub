@@ -10,6 +10,10 @@ export const state = {
   sources: [],
   favIds: new Set(),
   favItems: [],
+  readIds: new Set(), // marcadas como lidas (servidor)
+  keepVisible: new Set(), // lidas agora (ao abrir): continuam na tela mesmo com "Esconder lidas"
+  hideRead: prefs.get('esconder-lidas', 'off') === 'on',
+  quotes: [],
   tab: prefs.get('aba', 'nacional'),
   filters: DEFAULT_FILTERS(),
   limits: {}, // seção -> quantos cards mostrar

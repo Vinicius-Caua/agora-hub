@@ -15,6 +15,7 @@ export function useNavigation({ article }) {
 
   /** Garante que o card apareça: tira filtros que o escondem e aumenta o "Mostrar mais". */
   function makeVisible(item) {
+    state.keepVisible.add(item.id);
     if (!passFilters(state.filters, item)) {
       state.filters = { ...DEFAULT_FILTERS(), hours: 72 };
       syncFilterInputs();

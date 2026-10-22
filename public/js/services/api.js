@@ -16,5 +16,8 @@ export const api = {
   refresh: () => post('/api/refresh'),
   article: (id) => request(`/api/article/${id}`),
   translateArticle: (id, upto) => post(`/api/article/${id}/translate?ate=${upto}`),
+  markRead: (ids) => request('/api/reads', { method: 'PUT', body: JSON.stringify({ ids }) }),
+  unmarkRead: (id) => request(`/api/reads/${id}`, { method: 'DELETE' }),
+  quotes: () => request('/api/quotes'),
   setFavorite: (id, on) => request(`/api/favorites/${id}`, { method: on ? 'PUT' : 'DELETE' }),
 };

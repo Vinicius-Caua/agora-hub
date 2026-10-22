@@ -16,9 +16,11 @@ services:
       LT_URL: ${LT_URL-http://translate:5000}
       LT_TARGET: ${LT_TARGET:-pt}
       VOZ_URL: ${VOZ_URL-http://voz:5000}
+      COTACOES_URL: ${COTACOES_URL-https://query1.finance.yahoo.com}
+      COTACOES_CACHE_MIN: ${COTACOES_CACHE_MIN:-2}
     volumes:
       - feira-data:/app/data # notícias, matérias salvas e favoritos
-      - ./config:/app/config:ro # fontes.json e tags.json editáveis sem rebuild
+      - ./config:/app/config:ro # fontes, tags, filtros e cotações editáveis sem rebuild
     depends_on:
       - translate
       - voz

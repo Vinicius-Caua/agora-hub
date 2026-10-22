@@ -2,6 +2,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Card } from '../../public/js/components/Card.js';
+import { LiveItem } from '../../public/js/components/LiveList.js';
+import { QuoteItem, formatPct, formatPrice } from '../../public/js/components/Quotes.js';
 import { Reader } from '../../public/js/components/Reader.js';
 import { Section } from '../../public/js/components/Section.js';
 import { SourceRow, sourcesHealth } from '../../public/js/components/SourcesPanel.js';
@@ -102,7 +104,16 @@ describe('componentes', () => {
     assert.doesNotMatch(html, /class="reader"/);
     assert.match(card({ expanded: true }), /class="reader"/);
     assert.match(card({ fav: true }), /Favoritado/);
+    assert.match(card(), /data-act="read" aria-pressed="false"[^>]*>.*Marcar como lida/);
+    assert.doesNotMatch(card(), /is-read/);
   });
+
+  test('Card e Ao vivo lidos ficam marcados', () => {
+    const html = card({ read: true });
+    assert.match(html, /class="card\s+is-read"/);
+    assert.match(html, /data-act="read" aria-pressed="true"[^>]*>.*Lida</);
+    const li = LiveItem({ item, index: 0, title: 'T', isNew: false, isFresh: false, isRead: true, highlight: plain });
+    assert.match(li, /live-item\s+is-read/);  });
 
   test('Reader: carregando, erro, aviso de paywall e de tradução', () => {
     const base = { item, uid: 'U', key: 'k', lang: 'pt', foreign: true, listenButton: '', highlight: plain };
@@ -122,6 +133,11 @@ describe('componentes', () => {
     assert.match(html, /1 notícia</);
     assert.match(html, /data-act="lang"[^>]*aria-pressed="true"/);
     assert.match(html, /Mostrar mais 8 de 9/);
+    assert.match(html, /data-act="read-section"/);
+    const lidas = Section({ section: { ...section, list: [item, item] }, cards: 'C', rest: 0, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L', unread: 1 });
+    assert.match(lidas, /2 notícias · 1 não lida</);
+    const tudoLido = Section({ section, cards: 'C', rest: 0, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L', unread: 0 });
+    assert.doesNotMatch(tudoLido, /data-act="read-section"/);
     const vazia = Section({ section: { ...section, list: [] }, cards: '', rest: 0, page: 8, lang: 'pt', hasForeign: false, listenButton: 'L' });
     assert.match(vazia, /class="empty">vazio/);
     assert.doesNotMatch(vazia, /data-act="lang"/);
@@ -155,5 +171,37 @@ describe('leitor em voz alta', () => {
     assert.equal(playerRate(0.75), 1);
     assert.ok(Math.abs(playerRate(3) - 3 / 1.48) < 1e-9);
     assert.ok(playerRate(1.5) > 1 && playerRate(1.5) < 1.5);
+  });
+});
+
+describe('cotações', () => {
+  test('preço com moeda, índice sem moeda e variação com sinal', () => {
+    assert.equal(formatPrice({ price: 5.0415, casas: 3, currency: 'BRL', simbolo: 'BRL=X' }), 'R$ 5,042');
+    assert.equal(formatPrice({ price: 130000.4, casas: 0, currency: 'BRL', simbolo: '^BVSP' }), '130.000');
+    assert.equal(formatPrice({ price: 221.97, casas: 2, currency: 'USD', simbolo: 'NVDA' }), 'US$ 221,97');
+    assert.equal(formatPct(1.234), '+1,23%');
+    assert.equal(formatPct(-0.5), '−0,50%');
+    assert.equal(formatPct(0), '0,00%');
+  });
+
+  test('QuoteItem: alta, queda e erro', () => {
+    const base = { nome: 'Ibovespa', simbolo: '^BVSP', casas: 0, price: 130000, previousClose: 128700, currency: 'BRL', time: null };
+    assert.match(QuoteItem({ ...base, changePct: 1.01, direction: 1 }), /class="quote up".*▲ \+1,01%/);
+    assert.match(QuoteItem({ ...base, changePct: -2, direction: -1 }), /class="quote down".*▼ −2,00%/);
+    assert.match(QuoteItem({ nome: 'X', simbolo: 'X', error: 'HTTP 404' }), /class="quote err" title="X: HTTP 404".*—/);
+  });
+});
+
+describe('lidas nos seletores', () => {
+  const base = () => ({ tab: 'global', filters: DEFAULT_FILTERS(), items: [item], favItems: [], readIds: new Set(['abc']), keepVisible: new Set(), hideRead: false });
+
+  test('"Esconder lidas" tira da seção, menos as abertas nesta visita', () => {
+    const tec = (state) => sectionLists(state).find((s) => s.key === 'global-tecnologia');
+    assert.equal(tec(base()).list.length, 1, 'desligado: lida aparece');
+    const escondendo = { ...base(), hideRead: true };
+    assert.equal(tec(escondendo).list.length, 0);
+    assert.match(tec(escondendo).emptyMsg, /Tudo lido/);
+    escondendo.keepVisible.add('abc');
+    assert.equal(tec(escondendo).list.length, 1);
   });
 });

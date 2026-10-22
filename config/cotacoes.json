@@ -1,0 +1,15 @@
+{
+  "cotacoes": [
+    { "id": "ibov", "nome": "Ibovespa", "simbolo": "^BVSP", "casas": 0 },
+    { "id": "dolar", "nome": "Dólar", "simbolo": "BRL=X", "casas": 3 },
+    { "id": "euro", "nome": "Euro", "simbolo": "EURBRL=X", "casas": 3 },
+    { "id": "sp500", "nome": "S&P 500", "simbolo": "^GSPC", "casas": 0 },
+    { "id": "nasdaq", "nome": "Nasdaq", "simbolo": "^IXIC", "casas": 0 },
+    { "id": "bitcoin", "nome": "Bitcoin", "simbolo": "BTC-USD", "casas": 0 },
+    { "id": "petr4", "nome": "Petrobras", "simbolo": "PETR4.SA" },
+    { "id": "vale3", "nome": "Vale", "simbolo": "VALE3.SA" },
+    { "id": "nvda", "nome": "Nvidia", "simbolo": "NVDA" },
+    { "id": "msft", "nome": "Microsoft", "simbolo": "MSFT" },
+    { "id": "googl", "nome": "Alphabet", "simbolo": "GOOGL" }
+  ]
+}

@@ -1,6 +1,6 @@
 /**
  * Ambiente de teste de ponta a ponta: um servidor "mundo externo" falso (feeds, matérias,
- * LibreTranslate e Piper) e o painel rodando de verdade (`node src/server.js`) apontado para ele.
+ * LibreTranslate, Piper e cotações) e o painel rodando de verdade (`node src/server.js`) apontado para ele.
  * Os testes de regressão só falam com o painel por HTTP/navegador, então valem para qualquer
  * organização interna do código.
  */
@@ -108,6 +108,21 @@ const VOZES = [
   { id: 'en_US-lessac-medium', lang: 'en-US', nome: 'Lessac (inglês EUA)', pronta: true },
 ];
 
+/**
+ * Cotações do Yahoo falso. O Ibovespa imita a manhã antes do pregão: `chartPreviousClose`
+ * igual ao último preço e o fechamento de verdade só nas barras diárias.
+ */
+const ULTIMO_PREGAO = 1792613760; // 21/10/2026 17:16 em São Paulo
+const DIA = 86400;
+const MERCADO = {
+  '^BVSP': {
+    meta: { regularMarketPrice: 130000, chartPreviousClose: 130000, currency: 'BRL', gmtoffset: -10800, regularMarketTime: ULTIMO_PREGAO },
+    timestamp: [ULTIMO_PREGAO - 2 * DIA, ULTIMO_PREGAO - DIA, ULTIMO_PREGAO, ULTIMO_PREGAO + DIA],
+    indicators: { quote: [{ close: [127000, 128700, 130000, null] }] },
+  },
+  'BRL=X': { meta: { regularMarketPrice: 5.04, chartPreviousClose: 5.1, currency: 'BRL', regularMarketTime: 1792674000 } },
+};
+
 const readBody = (req) =>
   new Promise((resolve) => {
     let data = '';
@@ -144,6 +159,12 @@ async function startExternal() {
       const q = Array.isArray(body.q) ? body.q : [body.q];
       return send(200, 'application/json', JSON.stringify({ translatedText: q.map((t) => (t ? `PT ${t}` : '')) }));
     }
+    const simbolo = /^\/yahoo\/v8\/finance\/chart\/(.+)$/.exec(url.pathname)?.[1];
+    if (simbolo) {
+      const result = MERCADO[decodeURIComponent(simbolo)];
+      if (!result) return send(404, 'application/json', JSON.stringify({ chart: { result: null, error: { code: 'Not Found' } } }));
+      return send(200, 'application/json', JSON.stringify({ chart: { result: [result], error: null } }));
+    }
     if (url.pathname === '/voz/vozes') return send(200, 'application/json', JSON.stringify(VOZES));
     if (url.pathname === '/voz/falar' && req.method === 'POST') {
       calls.falar.push(await readBody(req));
@@ -167,6 +188,18 @@ function writeFontes(dir, base) {
   ];
   const file = path.join(dir, 'fontes.json');
   fs.writeFileSync(file, JSON.stringify({ fontes }));
+  return file;
+}
+
+function writeCotacoes(dir) {
+  const cotacoes = [
+    { id: 'ibov', nome: 'Ibovespa', simbolo: '^BVSP', casas: 0 },
+    { id: 'dolar', nome: 'Dólar', simbolo: 'BRL=X', casas: 3 },
+    { id: 'quebrada', nome: 'Quebrada', simbolo: 'NADA' },
+    { id: 'desligada', nome: 'Desligada', simbolo: 'BRL=X', ativo: false },
+  ];
+  const file = path.join(dir, 'cotacoes.json');
+  fs.writeFileSync(file, JSON.stringify({ cotacoes }));
   return file;
 }
 
@@ -210,6 +243,8 @@ export async function startPainel(options = {}) {
     FONTES_FILE: writeFontes(dir, ext.base),
     LT_URL: `${ext.base}/lt`,
     VOZ_URL: `${ext.base}/voz`,
+    COTACOES_URL: `${ext.base}/yahoo`,
+    COTACOES_FILE: writeCotacoes(dir),
     EDITION_TIME: '24:00', // nunca dispara sozinha durante o teste
     FETCH_TIMEOUT_MS: '3000',
     ...options.env,

@@ -15,11 +15,12 @@ before(async () => {
 after(() => p?.stop());
 
 describe('coleta e /api/feed', () => {
-  test('devolve meta, itens normalizados e lista de favoritos', async () => {
+  test('devolve meta, itens normalizados e listas de favoritos e lidas', async () => {
     const { status, body } = await p.api('/api/feed');
     assert.equal(status, 200);
-    assert.deepEqual(Object.keys(body).sort(), ['favoritos', 'items', 'meta']);
+    assert.deepEqual(Object.keys(body).sort(), ['favoritos', 'items', 'lidas', 'meta']);
     assert.ok(Array.isArray(body.favoritos));
+    assert.ok(Array.isArray(body.lidas));
     for (const key of ['editionAt', 'editionDate', 'editionTime', 'lastFetchAt', 'fetching', 'liveIntervalMin', 'translator', 'now']) {
       assert.ok(key in body.meta, `meta.${key}`);
     }
@@ -179,6 +180,40 @@ describe('favoritos', () => {
   });
 });
 
+describe('lidas', () => {
+  test('marca várias, ignora desconhecidas, lista no feed e desmarca', async () => {
+    const { items } = (await p.api('/api/feed')).body;
+    const ids = [byTitle(items, 'Chipmakers').id, byTitle(items, 'Câmara aprova').id];
+    const res = await p.api('/api/reads', { method: 'PUT', body: JSON.stringify({ ids: [...ids, '0000000000000000', ids[0]] }) });
+    assert.deepEqual(res.body, { marcadas: 2 });
+    assert.deepEqual((await p.api('/api/feed')).body.lidas.sort(), [...ids].sort());
+    for (const id of ids) assert.equal((await p.api(`/api/reads/${id}`, { method: 'DELETE' })).body.ok, true);
+    assert.deepEqual((await p.api('/api/feed')).body.lidas, []);
+  });
+
+  test('400 sem lista de ids', async () => {
+    assert.equal((await p.api('/api/reads', { method: 'PUT', body: '{}' })).status, 400);
+  });
+});
+
+describe('cotações', () => {
+  test('preço, variação sobre o pregão anterior e direção; símbolo quebrado vem com erro', async () => {
+    const { status, body } = await p.api('/api/quotes');
+    assert.equal(status, 200);
+    assert.deepEqual(body.map((q) => q.id), ['ibov', 'dolar', 'quebrada']);
+    const [ibov, dolar, quebrada] = body;
+    assert.equal(ibov.price, 130000);
+    assert.equal(ibov.casas, 0);
+    assert.equal(ibov.previousClose, 128700, 'antes do pregão usa o fechamento da véspera, não o chartPreviousClose');
+    assert.equal(ibov.direction, 1);
+    assert.ok(Math.abs(ibov.changePct - 1.0101) < 0.001);
+    assert.equal(dolar.direction, -1);
+    assert.equal(dolar.currency, 'BRL');
+    assert.equal(dolar.time, new Date(1792674000 * 1000).toISOString());
+    assert.match(quebrada.error, /HTTP 404/);
+  });
+});
+
 describe('voz local', () => {
   test('lista as vozes do Piper', async () => {
     const { body } = await p.api('/api/voz/vozes');
@@ -219,13 +254,14 @@ describe('tempo real e arquivos', () => {
 });
 
 describe('sem serviços opcionais', () => {
-  test('sem tradutor e sem voz o painel continua funcionando', async () => {
-    const q = await startPainel({ env: { LT_URL: '', VOZ_URL: '' } });
+  test('sem tradutor, voz e cotações o painel continua funcionando', async () => {
+    const q = await startPainel({ env: { LT_URL: '', VOZ_URL: '', COTACOES_URL: '' } });
     try {
       const { body } = await q.api('/api/feed');
       assert.deepEqual(body.meta.translator, { enabled: false, ready: false, lastError: null });
       assert.equal(byTitle(body.items, 'Military drones').titlePt, undefined);
       assert.deepEqual((await q.api('/api/voz/vozes')).body, []);
+      assert.deepEqual((await q.api('/api/quotes')).body, []);
       assert.equal((await q.api('/api/voz/falar', { method: 'POST', body: '{}' })).status, 503);
       const id = byTitle(body.items, 'Military drones').id;
       assert.equal((await q.api(`/api/article/${id}/translate`, { method: 'POST' })).status, 502);
