@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 
 const PORT = Number(process.env.PORT || 5000);
-const TIMEOUT_MS = Number(process.env.IA_TIMEOUT_MS || 180000);
+const TIMEOUT_MS = Number(process.env.IA_TIMEOUT_MS || 300000);
 const CLAUDE = process.env.CLAUDE_BIN || 'claude';
 const MAX_BODY = 64 * 1024;
 

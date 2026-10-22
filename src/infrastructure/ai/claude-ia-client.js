@@ -1,5 +1,5 @@
 /** Cliente do container `ia` (Claude Code em modo -p). Sem URL, as lições ficam desligadas. */
-export function createClaudeIaClient({ url, timeoutMs = 200000 }) {
+export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
   const enabled = Boolean(url);
 
   async function status() {
