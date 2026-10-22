@@ -31,7 +31,9 @@ describe('/api/biblioteca', () => {
   });
 
   test('a página volta sanitizada, com links internos reescritos', async () => {
-    const { status, type, body } = await p.api('/api/biblioteca/docs/mini/pagina?path=intro%23instalacao');
+    const { status, type, body, headers } = await p.api('/api/biblioteca/docs/mini/pagina?path=intro%23instalacao');
+    assert.match(headers.get('content-security-policy'), /^default-src 'none'; img-src data: https:; style-src 'unsafe-inline'$/);
+    assert.equal(headers.get('x-content-type-options'), 'nosniff');
     assert.equal(status, 200);
     assert.match(type, /text\/html/);
     const html = body.toString();

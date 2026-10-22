@@ -31,6 +31,7 @@ export function bibliotecaRoutes({ library }) {
   router.get('/biblioteca/docs/:slug/pagina', (req, res) => {
     const html = library.page(req.params.slug, String(req.query.path ?? ''));
     if (html === null) return res.status(404).json({ error: 'Página não encontrada' });
+    res.set({ 'Content-Security-Policy': "default-src 'none'; img-src data: https:; style-src 'unsafe-inline'", 'X-Content-Type-Options': 'nosniff' });
     res.type('html').send(html);
   });
 
