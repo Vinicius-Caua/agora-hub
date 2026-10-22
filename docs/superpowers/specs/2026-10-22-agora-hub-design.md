@@ -41,7 +41,7 @@ Esta etapa é **só a reestruturação**: o hub com a lateral, a Feira de Notíc
 - Perder dados: notícias, matérias salvas, **favoritos** e **lidas** que estão no volume Docker `feira-data`.
 - Perder as preferências salvas no navegador (aba, tema, IDs, Tradutor por seção, Esconder lidas, voz e velocidade do PLAYER).
 - O PWA instalado na dock parar de abrir ou precisar ser reinstalado.
-- A Feira de Notícias ficar mais apertada ou pior de ler do que hoje no desktop (1366 px de largura é o caso real).
+- A Feira de Notícias ficar mais apertada ou pior de ler do que hoje no desktop. O caso real é o monitor de 1920×1080 com escala 1, conferido em `~/.config/monitors.xml`.
 - Mudar os IDs dos cards que ele já usa para apontar melhorias (`NAC-TEC-03`, `GLO-GER-01`, `FAV-02`, `LIVE-05`…).
 - Uma Feira de Estudos "de mentira", com subgrupos falsos que parecem funcionar e não funcionam.
 
@@ -85,7 +85,11 @@ Esta etapa é **só a reestruturação**: o hub com a lateral, a Feira de Notíc
 
 ### Largura
 
-Hoje a página tem `max-width: 1320px`, com seções e coluna de 340 px. A lateral nova precisa caber sem espremer os cards a 1366 px. A lateral deve ser estreita (cerca de 200 a 220 px) e a página pode usar mais largura útil. Como distribuir os 1366 px fica com o builder, com uma exigência: **os cards não podem ficar mais estreitos do que hoje a 1366 px**. Se não couber, a coluna do Ao vivo é a que cede (ex.: 300 px).
+Hoje a página tem `max-width: 1320px` e padding de 24 px. Com a coluna de 340 px e o espaço de 28 px, a área dos cards fica com **904 px** em qualquer tela de 1320 px ou mais. A lateral nova (cerca de 200 a 220 px) cabe aumentando a largura máxima da página, sem tirar espaço dos cards.
+
+- **Exigência:** com a janela em 1920 px (o monitor real), os cards não podem ficar mais estreitos do que os 904 px de hoje.
+- **Telas menores, até 1366 px:** os cards podem ficar mais estreitos. Nesse caso a coluna do Ao vivo é a que cede (ex.: 300 px).
+- *Correção na revisão do plano:* a versão anterior desta seção exigia isso em 1366 px. É impossível com três colunas (precisaria de cerca de 1500 px), e o monitor real tem 1920 px.
 
 ### Tela estreita
 
