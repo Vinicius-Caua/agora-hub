@@ -267,7 +267,9 @@ describe('Radar (Feira de Estudos)', () => {
         { what: 'a coleta de estudos' },
       );
       const status = Object.fromEntries(body.meta.fontes.map((f) => [f.id, f.status.ok]));
-      assert.deepEqual(status, { 'teste-est-rss': true, 'teste-se-php': true, 'teste-cisa-kev': true });
+      assert.deepEqual(status, { 'teste-est-rss': true, 'teste-se-php': true, 'teste-se-quebrada': false, 'teste-cisa-kev': true });
+      const quebrada = body.meta.fontes.find((f) => f.id === 'teste-se-quebrada');
+      assert.match(quebrada.status.error, /resposta não é JSON/, 'corpo HTML não vira ok com 0 itens');
       const se = body.items.find((i) => i.sourceId === 'teste-se-php');
       assert.equal(se.title, "Best way to structure a php monolith & why it's hard?");
       assert.equal(se.area, 'php', 'tema do catálogo vira a área do item');

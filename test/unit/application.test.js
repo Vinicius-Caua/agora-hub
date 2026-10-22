@@ -9,6 +9,7 @@ import { createPruneNews } from '../../src/application/prune-news.js';
 import { createReads } from '../../src/application/reads.js';
 import { createTranslateArticle } from '../../src/application/translate-article.js';
 import { createTranslateHeadlines } from '../../src/application/translate-headlines.js';
+import { createStudies } from '../../src/application/studies.js';
 import { createStudyScheduler } from '../../src/application/study-scheduler.js';
 import { createCisaKevReader } from '../../src/infrastructure/feeds/cisa-kev-reader.js';
 import { createSerialHostFeedReader } from '../../src/infrastructure/feeds/serial-host-feed-reader.js';
@@ -294,6 +295,25 @@ describe('Radar: tipos de fonte', () => {
     assert.equal(entries[0].date, new Date('2026-10-20T00:00:00Z').toISOString());
   });
 
+  test('Stack Exchange: corpo que não é lista (ou nem é JSON) falha com mensagem clara', async () => {
+    const reader = (text) => createStackExchangeReader({ fetchText: async () => ({ text }), now });
+    await assert.rejects(reader('{}').read('https://api.stackexchange.com/2.3/questions'), /sem a lista items/);
+    await assert.rejects(reader('<html>bloqueado</html>').read('https://api.stackexchange.com/2.3/questions'), /resposta não é JSON/);
+  });
+
+  test('CISA KEV: corpo sem lista ou HTML falha com mensagem clara', async () => {
+    const reader = (text) => createCisaKevReader({ fetchText: async () => ({ text }) });
+    await assert.rejects(reader('{}').read('u'), /sem a lista vulnerabilities/);
+    await assert.rejects(reader('<html>x</html>').read('u'), /resposta não é JSON/);
+  });
+
+  test('CISA KEV: registro sem cveID ou com data inválida sai e os bons passam', async () => {
+    const bom = (cveID, dateAdded) => ({ cveID, vulnerabilityName: 'N', shortDescription: 'd', dateAdded });
+    const { fetchText } = jsonFetcher({ vulnerabilities: [bom('CVE-1', '2026-10-01'), { vulnerabilityName: 'sem id', dateAdded: '2026-10-02' }, bom('CVE-2', undefined), bom('CVE-3', 'ontem'), bom('CVE-4', '2026-10-05')] });
+    const entries = await createCisaKevReader({ fetchText }).read('u');
+    assert.deepEqual(entries.map((e) => e.link.split('/').pop()), ['CVE-4', 'CVE-1']);
+  });
+
   test('o leitor escolhe pelo tipo da fonte; sem tipo é RSS; tipo desconhecido falha', async () => {
     const leitor = (nome) => ({ read: async (url) => [{ title: nome, link: url }] });
     const reader = createSourceReader({ readers: { rss: leitor('rss'), stackexchange: leitor('se'), 'cisa-kev': leitor('kev') } });
@@ -390,5 +410,39 @@ describe('Radar: coleta por fonte e relógio', () => {
     const scheduler = createStudyScheduler({ collectSome: async (list) => runs.push(list.map((f) => f.id)), fontes: () => fontes, statusOf: () => null, now });
     await scheduler.runNow();
     assert.deepEqual(runs, [['blog', 'r']]);
+  });
+});
+
+describe('Radar: Atualizar durante uma coleta em andamento', () => {
+  test('o Atualizar não é engolido: roda uma volta extra com a lista forçada e o fetching segue ligado', async () => {
+    const rounds = [];
+    let release;
+    const gate = new Promise((r) => (release = r));
+    const collect = { isRunning: () => false, run: async (sel) => (rounds.push(sel.map((f) => f.id)), rounds.length === 1 ? gate : [], []) };
+    const repo = { all: () => [], meta: () => ({}), sourceStatus: () => null };
+    const todas = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const studies = createStudies({ repo, collect, readSources: () => todas, retentionDays: 14, log: () => {} });
+    const tick = studies.refresh('relógio', [todas[0]]);
+    const forced1 = studies.refresh('manual', [todas[1]]);
+    const forced2 = studies.refresh('manual', [todas[2], todas[1]]);
+    release();
+    await Promise.all([tick, forced1, forced2]);
+    assert.deepEqual(rounds, [['a'], ['b', 'c']], 'uma volta extra só, com as forçadas juntas');
+  });
+
+  test('fetching fica ligado até a volta extra acabar', async () => {
+    let release2;
+    const gate2 = new Promise((r) => (release2 = r));
+    let n = 0;
+    const collect = { isRunning: () => false, run: async () => (++n === 2 ? gate2 : []) };
+    const repo = { all: () => [], meta: () => ({}), sourceStatus: () => null };
+    const studies = createStudies({ repo, collect, readSources: () => [{ id: 'a' }], retentionDays: 14, log: () => {} });
+    const tick = studies.refresh('relógio', [{ id: 'a' }]);
+    const forced = studies.refresh('manual', undefined);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(studies.meta().fetching, true, 'volta extra em andamento');
+    release2();
+    await Promise.all([tick, forced]);
+    assert.equal(studies.meta().fetching, false);
   });
 });

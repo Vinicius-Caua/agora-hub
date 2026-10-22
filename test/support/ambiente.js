@@ -187,6 +187,7 @@ async function startExternal() {
       calls.stackexchange.push(Object.fromEntries(url.searchParams));
       return send(200, 'application/json; charset=utf-8', JSON.stringify(stackExchange(url.searchParams.get('tagged'))));
     }
+    if (url.pathname === '/se/quebrada') return send(200, 'text/html', '<html><body>Access denied</body></html>');
     if (url.pathname === '/cisa/kev.json') return send(200, 'application/json', JSON.stringify(cisaKev()));
     if (url.pathname === '/voz/vozes') return send(200, 'application/json', JSON.stringify(VOZES));
     if (url.pathname === '/voz/falar' && req.method === 'POST') {
@@ -219,6 +220,7 @@ function writeEstudosFontes(dir, base) {
   const fontes = [
     { id: 'teste-est-rss', nome: 'Blog Teste', familia: 'engenharia', tema: 'arquitetura', idioma: 'en', url: `${base}/rss/global` },
     { id: 'teste-se-php', nome: 'Stack Overflow (php)', familia: 'comunidade', tema: 'php', tipo: 'stackexchange', idioma: 'en', url: `${base}/se/2.3/questions?order=desc&sort=votes&tagged=php&site=stackoverflow&pagesize=30` },
+    { id: 'teste-se-quebrada', nome: 'SE quebrada', familia: 'comunidade', tema: 'php', tipo: 'stackexchange', idioma: 'en', url: `${base}/se/quebrada` },
     { id: 'teste-cisa-kev', nome: 'CISA KEV', familia: 'gov-seguranca', tema: 'seguranca', tipo: 'cisa-kev', idioma: 'en', url: `${base}/cisa/kev.json`, intervalMin: 360 },
   ];
   const file = path.join(dir, 'estudos-fontes.json');

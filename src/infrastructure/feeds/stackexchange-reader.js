@@ -25,9 +25,15 @@ export function createStackExchangeReader({ fetchText, now = Date.now }) {
   return {
     async read(url) {
       const { text } = await fetchText(withWindow(url, now()), { accept: 'application/json' });
-      const data = JSON.parse(text);
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error('Stack Exchange: resposta não é JSON');
+      }
       if (data.error_id) throw new Error(`Stack Exchange ${data.error_name}: ${data.error_message}`);
-      return (data.items || []).map(toEntry);
+      if (!Array.isArray(data?.items)) throw new Error('Stack Exchange: resposta sem a lista items');
+      return data.items.map(toEntry);
     },
   };
 }

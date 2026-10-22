@@ -90,13 +90,39 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     }
   }
 
+  const mergeSelected = (a, b) => {
+    if (!a || !b) return undefined; // alguma quer todas
+    return [...new Map([...a, ...b].map((f) => [f.id, f])).values()];
+  };
+  let queued = null; // Atualizar (manual) que chegou durante uma coleta: { selected, waiters }
+
+  /** A coleta e, se chegou Atualizar enquanto rodava, uma só volta extra com a lista forçada. */
+  async function cycle(reason, selected) {
+    let fresh = await collectAndTranslate(reason, selected);
+    while (queued) {
+      const q = queued;
+      queued = null;
+      fresh = await collectAndTranslate('manual', q.selected);
+      q.waiters.forEach((resolve) => resolve(fresh));
+    }
+    return fresh;
+  }
+
   /**
    * Coleta (`selected`: só estas fontes; sem ela, todas) e espera.
-   * Chamadas simultâneas reaproveitam a mesma execução.
+   * Chamadas simultâneas reaproveitam a mesma execução; só o Atualizar (manual) não é engolido:
+   * ele entra numa única volta extra, depois da atual, com a lista forçada (várias se juntam).
+   * `fetching` fica ligado até essa volta acabar.
    */
   function refresh(reason, selected) {
-    current ||= collectAndTranslate(reason, selected).finally(() => (current = null));
-    return current;
+    if (!current) {
+      current = cycle(reason, selected).finally(() => (current = null));
+      return current;
+    }
+    if (reason !== 'manual') return current;
+    if (queued) queued.selected = mergeSelected(queued.selected, selected);
+    else queued = { selected, waiters: [] };
+    return new Promise((resolve) => queued.waiters.push(resolve));
   }
 
   function find(id) {
