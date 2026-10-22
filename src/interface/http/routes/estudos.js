@@ -1,15 +1,16 @@
 import { Router } from 'express';
 
-/** Feira de Estudos: "Em alta" (feed, coleta manual) e lições do Claude. */
-export function estudosRoutes({ studies, studyLesson, ia }) {
+/** Feira de Estudos: Radar (feed, Atualizar) e lições do Claude. */
+export function estudosRoutes({ studies, radar, studyLesson, ia }) {
   const router = Router();
 
   router.get('/estudos/feed', (_req, res) => res.json(studies.feed()));
 
   // A coleta é lenta (Reddit vai devagar): dispara em segundo plano e o front acompanha pelo feed.
+  // Atualizar força todas as fontes, menos o Reddit buscado há menos de 30 min (ritmo por fonte).
   router.post('/estudos/refresh', (_req, res) => {
-    const meta = studies.start('manual');
-    res.status(202).json({ started: true, meta });
+    radar.runNow(true);
+    res.status(202).json({ started: true, meta: studies.meta() });
   });
 
   router.get('/estudos/ia', async (_req, res) => res.json(await ia.status()));

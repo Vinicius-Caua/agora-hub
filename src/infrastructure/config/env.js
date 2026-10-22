@@ -30,10 +30,9 @@ export const config = {
   cotacoesCacheMin: num(env.COTACOES_CACHE_MIN, 2),
   // Claude (container `ia`) para as lições da Feira de Estudos (deixe vazio para desligar)
   iaUrl: serviceUrl(env.IA_URL, 'http://ia:5000'),
-  // Feira de Estudos: fontes próprias, dias guardados e intervalo da coleta
+  // Feira de Estudos: fontes próprias e dias guardados (o intervalo é de cada fonte, no catálogo)
   estudosFontesFile: env.ESTUDOS_FONTES_FILE || path.join(ROOT, 'config', 'estudos-fontes.json'),
   estudosRetentionDays: num(env.ESTUDOS_RETENTION_DAYS, 14),
-  estudosIntervalMin: num(env.ESTUDOS_INTERVAL_MIN, 30),
   dataDir: env.DATA_DIR || path.join(ROOT, 'data'),
   fontesFile: env.FONTES_FILE || path.join(ROOT, 'config', 'fontes.json'),
   tagsFile: env.TAGS_FILE || path.join(ROOT, 'config', 'tags.json'),

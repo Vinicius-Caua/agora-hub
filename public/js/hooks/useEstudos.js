@@ -1,5 +1,5 @@
 /*
- * Feira de Estudos ("Em alta"): carrega os itens e o status da IA sem atrasar as notícias,
+ * Feira de Estudos (Radar): carrega os itens e o status da IA sem atrasar as notícias,
  * e cuida das ações dos cards (Estudar isto, Atualizar, Mostrar mais) e da lição (dicas, solução, quiz).
  */
 import { toast } from '../components/Toast.js';

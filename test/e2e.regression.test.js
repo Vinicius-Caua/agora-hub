@@ -411,20 +411,34 @@ describe('interface', { skip }, () => {
     }
   });
 
-  test('Feira de Estudos: Em alta e esconde o que é das notícias', async () => {
+  test('Feira de Estudos: Radar e esconde o que é das notícias', async () => {
     const page = await abrir();
     try {
-      await page.click('#lateral a[href="#/estudos/em-alta"]');
+      await page.click('#lateral a[href="#/estudos/radar"]');
       await page.waitForSelector('#feira-estudos:not([hidden])');
       const visivel = (sel) => page.$eval(sel, (e) => e.offsetParent !== null);
       assert.equal(await visivel('#feira-estudos'), true);
       await page.waitForSelector('#feira-estudos .est-head'); // carregou (sem fontes de estudo no teste: seções vazias)
-      assert.match(await text(page, '#feira-estudos'), /EST-ALTA/);
+      assert.match(await text(page, '#feira-estudos'), /EST-RADAR/);
       assert.match(await text(page, '#feira-estudos'), /EST-PHP/);
-      assert.ok(page.url().endsWith('#/estudos/em-alta'), page.url());
+      assert.ok(page.url().endsWith('#/estudos/radar'), page.url());
       for (const sel of ['#feira-noticias', '#btn-refresh', '#dateline', '#conn']) assert.equal(await visivel(sel), false, sel);
       for (const sel of ['#btn-ids', '#btn-theme']) assert.equal(await visivel(sel), true, sel);
-      assert.ok(await page.$('#lateral a[href="#/estudos/em-alta"][aria-current="page"]'));
+      assert.ok(await page.$('#lateral a[href="#/estudos/radar"][aria-current="page"]'));
+      assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('endereço antigo #/estudos/em-alta cai no Radar', async () => {
+    const page = await abrir();
+    try {
+      await page.goto(`${p.url}/#/estudos/em-alta`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#feira-estudos:not([hidden]) .est-head');
+      await page.waitForFunction(() => location.hash === '#/estudos/radar');
+      assert.ok(await page.$('#lateral a[href="#/estudos/radar"][aria-current="page"]'));
+      assert.match(await text(page, '#feira-estudos'), /EST-RADAR/);
       assert.deepEqual(page.erros || [], []);
     } finally {
       await page.fechar();
@@ -445,7 +459,7 @@ describe('interface', { skip }, () => {
         document.querySelector('#sections .card').__marca = 1;
       });
 
-      await page.click('#lateral a[href="#/estudos/em-alta"]');
+      await page.click('#lateral a[href="#/estudos/radar"]');
       await page.waitForSelector('#feira-noticias[hidden]');
       await page.click('#lateral a[href="#/noticias/nacional"]');
       await page.waitForSelector('#feira-noticias:not([hidden])');
@@ -478,14 +492,14 @@ describe('interface', { skip }, () => {
       const perto = (y) => page.waitForFunction((v) => Math.abs(scrollY - v) <= 4, { timeout: 2000 }, y).then(() => true, () => false);
 
       await rolar(1500);
-      await page.click('#lateral a[href="#/estudos/em-alta"]');
+      await page.click('#lateral a[href="#/estudos/radar"]');
       await page.waitForSelector('#feira-noticias[hidden]');
       await page.click('#lateral a[href="#/noticias/nacional"]');
       await page.waitForSelector('#feira-noticias:not([hidden])');
       assert.ok(await perto(1500), `pela lateral: scrollY ${await page.evaluate(() => scrollY)}`);
 
       await rolar(2200);
-      await page.click('#lateral a[href="#/estudos/em-alta"]');
+      await page.click('#lateral a[href="#/estudos/radar"]');
       await page.waitForSelector('#feira-noticias[hidden]');
       await page.goBack();
       await page.waitForSelector('#feira-noticias:not([hidden])');

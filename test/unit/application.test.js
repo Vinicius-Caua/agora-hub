@@ -9,6 +9,11 @@ import { createPruneNews } from '../../src/application/prune-news.js';
 import { createReads } from '../../src/application/reads.js';
 import { createTranslateArticle } from '../../src/application/translate-article.js';
 import { createTranslateHeadlines } from '../../src/application/translate-headlines.js';
+import { createStudyScheduler } from '../../src/application/study-scheduler.js';
+import { createCisaKevReader } from '../../src/infrastructure/feeds/cisa-kev-reader.js';
+import { createSerialHostFeedReader } from '../../src/infrastructure/feeds/serial-host-feed-reader.js';
+import { createSourceReader } from '../../src/infrastructure/feeds/source-readers.js';
+import { createStackExchangeReader } from '../../src/infrastructure/feeds/stackexchange-reader.js';
 
 const NOW = Date.parse('2026-10-16T12:00:00Z');
 const now = () => NOW;
@@ -240,5 +245,150 @@ describe('redação', () => {
     release();
     await Promise.all([a, b]);
     assert.deepEqual(events, ['status', 'novas', 'status']);
+  });
+});
+
+describe('Radar: tipos de fonte', () => {
+  const jsonFetcher = (body) => {
+    const calls = [];
+    const fetchText = async (url, opts) => (calls.push({ url, opts }), { text: JSON.stringify(body), finalUrl: url });
+    return { fetchText, calls };
+  };
+
+  test('Stack Exchange: items[] vira entrada, com entidades HTML decodificadas e janela de 30 dias', async () => {
+    const { fetchText, calls } = jsonFetcher({
+      items: [
+        { title: 'Why doesn&#39;t &quot;Eloquent&quot; eager load &amp; cache?', link: 'https://stackoverflow.com/q/1', creation_date: 1792600000, score: 42, tags: ['php', 'laravel'], answer_count: 3 },
+      ],
+      quota_remaining: 290,
+    });
+    const reader = createStackExchangeReader({ fetchText, now });
+    const [entry] = await reader.read('https://api.stackexchange.com/2.3/questions?order=desc&sort=votes&tagged=php&site=stackoverflow&pagesize=30');
+    assert.equal(entry.title, 'Why doesn\'t "Eloquent" eager load & cache?');
+    assert.equal(entry.link, 'https://stackoverflow.com/q/1');
+    assert.equal(entry.date, new Date(1792600000 * 1000).toISOString());
+    assert.match(entry.summary, /42 votos/);
+    assert.match(entry.summary, /php, laravel/);
+    const asked = new URL(calls[0].url);
+    assert.equal(asked.searchParams.get('fromdate'), String(Math.floor((NOW - 30 * 86400000) / 1000)));
+    assert.equal(asked.searchParams.get('tagged'), 'php');
+    assert.match(calls[0].opts.accept, /json/);
+  });
+
+  test('Stack Exchange: erro da API vira falha da fonte', async () => {
+    const { fetchText } = jsonFetcher({ error_id: 502, error_name: 'throttle_violation', error_message: 'too many requests' });
+    await assert.rejects(createStackExchangeReader({ fetchText, now }).read('https://api.stackexchange.com/2.3/questions?site=stackoverflow'), /throttle_violation/);
+  });
+
+  test('CISA KEV: vulnerabilities[] vira entrada com link do NVD, as mais novas primeiro', async () => {
+    const { fetchText } = jsonFetcher({
+      vulnerabilities: [
+        { cveID: 'CVE-2024-0001', vendorProject: 'Acme', product: 'Web', vulnerabilityName: 'Acme Web SQL Injection', shortDescription: 'Acme Web contains a SQL injection.', dateAdded: '2026-10-01' },
+        { cveID: 'CVE-2026-1234', vendorProject: 'PHP', product: 'PHP', vulnerabilityName: 'PHP CGI Argument Injection', shortDescription: 'PHP contains an argument injection.', dateAdded: '2026-10-20' },
+      ],
+    });
+    const entries = await createCisaKevReader({ fetchText }).read('https://cisa.example/kev.json');
+    assert.deepEqual(entries.map((e) => e.link), ['https://nvd.nist.gov/vuln/detail/CVE-2026-1234', 'https://nvd.nist.gov/vuln/detail/CVE-2024-0001']);
+    assert.equal(entries[0].title, 'CVE-2026-1234: PHP CGI Argument Injection');
+    assert.equal(entries[0].summary, 'PHP contains an argument injection.');
+    assert.equal(entries[0].date, new Date('2026-10-20T00:00:00Z').toISOString());
+  });
+
+  test('o leitor escolhe pelo tipo da fonte; sem tipo é RSS; tipo desconhecido falha', async () => {
+    const leitor = (nome) => ({ read: async (url) => [{ title: nome, link: url }] });
+    const reader = createSourceReader({ readers: { rss: leitor('rss'), stackexchange: leitor('se'), 'cisa-kev': leitor('kev') } });
+    assert.equal((await reader.readSource({ url: 'u' }))[0].title, 'rss');
+    assert.equal((await reader.readSource({ url: 'u', tipo: 'rss' }))[0].title, 'rss');
+    assert.equal((await reader.readSource({ url: 'u', tipo: 'stackexchange' }))[0].title, 'se');
+    assert.equal((await reader.read('outra', { tipo: 'cisa-kev' }))[0].link, 'outra', 'read(url, fonte) serve às alternativas');
+    await assert.rejects(reader.readSource({ url: 'u', tipo: 'gopher' }), /gopher/);
+  });
+
+  test('fila por host: 429 com espera longa falha na hora (a fonte volta pelo ritmo), curta espera e tenta de novo', async () => {
+    const slept = [];
+    const limited = (sec) => Object.assign(new Error('HTTP 429'), { retryAfterSec: sec });
+    let calls = 0;
+    const feeds = { read: async () => (calls++ === 0 ? Promise.reject(limited(calls === 1 ? 600 : 1)) : []) };
+    const serial = createSerialHostFeedReader({ feeds, hosts: ['reddit.com'], gapMs: 0, maxWaitMs: 20000, sleep: async (ms) => slept.push(ms) });
+    await assert.rejects(serial.read('https://www.reddit.com/r/a/.rss'), (err) => err.retryAfterSec === 600);
+    assert.deepEqual(slept.filter((ms) => ms > 0), [], 'não segura a fila por 10 min');
+    calls = 0;
+    const curto = { read: async () => (calls++ === 0 ? Promise.reject(limited(1)) : ['ok']) };
+    const serial2 = createSerialHostFeedReader({ feeds: curto, hosts: ['reddit.com'], gapMs: 0, maxWaitMs: 20000, sleep: async (ms) => slept.push(ms) });
+    assert.deepEqual(await serial2.read('https://www.reddit.com/r/a/.rss'), ['ok']);
+  });
+});
+
+describe('Radar: coleta por fonte e relógio', () => {
+  const MIN = 60000;
+  const entry = (title, link) => ({ title, link, contentSnippet: 'r', isoDate: hoursAgo(1) });
+
+  function setup(fontes, feedsByUrl, clock = { t: NOW }) {
+    const news = memoryNews();
+    const read = [];
+    const feeds = { read: async (url) => (read.push(url), feedsByUrl[url] instanceof Error ? Promise.reject(feedsByUrl[url]) : feedsByUrl[url] || []) };
+    const pruneNews = createPruneNews({ news, favorites: { has: () => false }, articles: memoryArticles(), retentionDays: 3, now });
+    const configFiles = { readSources: () => fontes, readTags: () => ({ tags: [] }), readFilters: () => ({}) };
+    const collect = createCollectNews({ news, feeds, configFiles, pruneNews, retentionDays: 3, concurrency: 2, now: () => clock.t, log: () => {} });
+    return { news, collect, read };
+  }
+
+  test('run(fontes) coleta só as escolhidas e mantém o status das outras', async () => {
+    const fontes = [
+      { id: 'a', nome: 'A', regiao: 'estudos', area: 'php', url: 'a' },
+      { id: 'b', nome: 'B', regiao: 'estudos', area: 'php', url: 'b' },
+    ];
+    const { news, collect, read } = setup(fontes, { a: [entry('Um', 'https://x/1')], b: [entry('Dois', 'https://x/2')] });
+    await collect.run();
+    const before = news.sourceStatus('b');
+    read.length = 0;
+    await collect.run([fontes[0]]);
+    assert.deepEqual(read, ['a']);
+    assert.deepEqual(news.sourceStatus('b'), before);
+  });
+
+  test('429 com hora de liberação fica no status; sucesso depois limpa', async () => {
+    const clock = { t: NOW };
+    const fonte = { id: 'r', nome: 'R', regiao: 'estudos', area: 'geral', url: 'r' };
+    const feedsByUrl = { r: Object.assign(new Error('HTTP 429'), { retryAfterSec: 600 }) };
+    const { news, collect } = setup([fonte], feedsByUrl, clock);
+    await collect.run();
+    assert.equal(news.sourceStatus('r').retryAt, new Date(NOW + 600000).toISOString());
+    feedsByUrl.r = [entry('Um', 'https://x/1')];
+    await collect.run();
+    assert.equal(news.sourceStatus('r').retryAt, undefined);
+    assert.equal(news.sourceStatus('r').ok, true);
+  });
+
+  test('o relógio coleta só as devidas; Atualizar força, menos Reddit recente', async () => {
+    const fontes = [
+      { id: 'blog', url: 'https://blog.example/feed' },
+      { id: 'r', url: 'https://www.reddit.com/r/PHP/.rss' },
+    ];
+    const status = { blog: { lastFetchAt: new Date(NOW - 10 * MIN).toISOString() }, r: { lastFetchAt: new Date(NOW - 10 * MIN).toISOString() } };
+    const runs = [];
+    const scheduler = createStudyScheduler({
+      collectSome: async (list, reason) => runs.push([reason, list.map((f) => f.id)]),
+      fontes: () => fontes,
+      statusOf: (id) => status[id],
+      now,
+      tickMs: 60000,
+    });
+    await scheduler.runNow();
+    await scheduler.runNow(true);
+    status.blog.lastFetchAt = new Date(NOW - 61 * MIN).toISOString();
+    await scheduler.runNow();
+    assert.deepEqual(runs, [
+      ['manual', ['blog']],
+      ['relógio', ['blog']],
+    ]);
+  });
+
+  test('o relógio deixa o Reddit por último (a fila dele não segura as outras)', async () => {
+    const fontes = [{ id: 'r', url: 'https://www.reddit.com/r/PHP/.rss' }, { id: 'blog', url: 'https://blog.example/feed' }];
+    const runs = [];
+    const scheduler = createStudyScheduler({ collectSome: async (list) => runs.push(list.map((f) => f.id)), fontes: () => fontes, statusOf: () => null, now });
+    await scheduler.runNow();
+    assert.deepEqual(runs, [['blog', 'r']]);
   });
 });

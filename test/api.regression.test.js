@@ -255,6 +255,37 @@ describe('tempo real e arquivos', () => {
   });
 });
 
+describe('Radar (Feira de Estudos)', () => {
+  test('fontes Stack Exchange e CISA KEV coletam com status ok e aparecem no feed', async () => {
+    const q = await startPainel({ estudos: true });
+    try {
+      const body = await waitFor(
+        async () => {
+          const { body } = await q.api('/api/estudos/feed');
+          return body.meta.fontes.every((f) => f.status) && !body.meta.fetching && body;
+        },
+        { what: 'a coleta de estudos' },
+      );
+      const status = Object.fromEntries(body.meta.fontes.map((f) => [f.id, f.status.ok]));
+      assert.deepEqual(status, { 'teste-est-rss': true, 'teste-se-php': true, 'teste-cisa-kev': true });
+      const se = body.items.find((i) => i.sourceId === 'teste-se-php');
+      assert.equal(se.title, "Best way to structure a php monolith & why it's hard?");
+      assert.equal(se.area, 'php', 'tema do catálogo vira a área do item');
+      const kev = body.items.find((i) => i.sourceId === 'teste-cisa-kev');
+      assert.equal(kev.link, 'https://nvd.nist.gov/vuln/detail/CVE-2026-0101');
+      assert.equal(kev.area, 'seguranca');
+      const pedido = q.ext.calls.stackexchange[0];
+      assert.equal(pedido.tagged, 'php');
+      assert.ok(Number(pedido.fromdate) > 0, 'janela de 30 dias');
+      const fonteKev = body.meta.fontes.find((f) => f.id === 'teste-cisa-kev');
+      assert.equal(fonteKev.intervalMin, 360);
+      assert.equal(fonteKev.tema, 'seguranca');
+    } finally {
+      await q.stop();
+    }
+  });
+});
+
 describe('sem serviços opcionais', () => {
   test('sem tradutor, voz e cotações o painel continua funcionando', async () => {
     const q = await startPainel({ env: { LT_URL: '', VOZ_URL: '', COTACOES_URL: '' } });

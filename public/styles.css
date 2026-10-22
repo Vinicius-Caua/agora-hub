@@ -365,7 +365,7 @@ body.has-player .toasts { bottom: 90px; }
 .toast { background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 8px; font-size: 13.5px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); display: flex; gap: 12px; align-items: center; }
 .toast button { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
 
-/* ---------- Feira de Estudos: Em alta e lição ---------- */
+/* ---------- Feira de Estudos: Radar e lição ---------- */
 .est-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 0 6px; }
 .est-head > div { margin-right: auto; min-width: 0; }
 .est-head h2 { margin: 0; font: 700 26px/1.1 var(--serif); }
@@ -378,6 +378,11 @@ body.has-player .toasts { bottom: 90px; }
 .est .section[data-area='est-arquitetura'] { --c: var(--t-azul); }
 .est .section[data-area='est-ia'] { --c: var(--t-ambar); }
 .est .section[data-area='est-azure'] { --c: var(--t-verde); }
+.est .section[data-area='est-seguranca'] { --c: var(--t-vermelho); }
+.est .section[data-area='est-web'] { --c: var(--t-azul); }
+.est .section[data-area='est-dados'] { --c: var(--t-violeta); }
+.est .section[data-area='est-devops'] { --c: var(--t-verde); }
+.est .section[data-area='est-carreira'] { --c: var(--t-ambar); }
 .est .section[data-area='est-geral'] { --c: var(--t-cinza); }
 .est-card .card-title a { color: inherit; text-decoration: none; }
 .est-card .card-title a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }

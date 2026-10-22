@@ -237,8 +237,8 @@ describe('rotas', () => {
   test('lê as rotas conhecidas', () => {
     assert.deepEqual(parseRoute('#/noticias/global', salvo('nacional')), { feira: 'noticias', sub: 'global' });
     assert.deepEqual(parseRoute('#/noticias/favoritos', salvo('nacional')), { feira: 'noticias', sub: 'favoritos' });
-    assert.deepEqual(parseRoute('#/estudos', salvo('global')), { feira: 'estudos', sub: 'em-alta' });
-    assert.deepEqual(parseRoute('#/estudos/em-alta', salvo('global')), { feira: 'estudos', sub: 'em-alta' });
+    assert.deepEqual(parseRoute('#/estudos', salvo('global')), { feira: 'estudos', sub: 'radar' });
+    assert.deepEqual(parseRoute('#/estudos/radar', salvo('global')), { feira: 'estudos', sub: 'radar' });
   });
 
   test('vazio, desconhecido ou antigo cai na aba salva; aba salva inválida cai em nacional', () => {
@@ -257,8 +257,14 @@ describe('rotas', () => {
     }
   });
 
-  test('subgrupo inválido de Estudos cai em Em alta', () => {
-    assert.deepEqual(parseRoute('#/estudos/qualquer', salvo('global')), { feira: 'estudos', sub: 'em-alta' });
+  test('subgrupo inválido de Estudos cai no Radar', () => {
+    assert.deepEqual(parseRoute('#/estudos/qualquer', salvo('global')), { feira: 'estudos', sub: 'radar' });
+  });
+
+  test('endereço antigo (apelido) cai no subgrupo novo, mesmo com outro salvo', () => {
+    assert.deepEqual(parseRoute('#/estudos/em-alta', salvo('global')), { feira: 'estudos', sub: 'radar' });
+    const comApelido = [{ id: 'x', subgrupos: [{ id: 'a' }, { id: 'b', apelidos: ['velho'] }] }];
+    assert.deepEqual(parseRoute('#/x/velho', { x: 'a' }, comApelido), { feira: 'x', sub: 'b' });
   });
 
   test('routeHash e routeForTab são o inverso de parseRoute', () => {
@@ -270,7 +276,7 @@ describe('rotas', () => {
 
   test('currentRoute lê a rota a partir do estado', () => {
     assert.deepEqual(currentRoute({ feira: 'noticias', subs: { noticias: 'global' } }), { feira: 'noticias', sub: 'global' });
-    assert.deepEqual(currentRoute({ feira: 'estudos', subs: { noticias: 'global', estudos: 'em-alta' } }), { feira: 'estudos', sub: 'em-alta' });
+    assert.deepEqual(currentRoute({ feira: 'estudos', subs: { noticias: 'global', estudos: 'radar' } }), { feira: 'estudos', sub: 'radar' });
   });
 
   test('preferências salvas por feira (Notícias continua em "aba")', () => {
@@ -319,8 +325,8 @@ describe('registro de feiras genérico', () => {
   });
 
   test('cada feira com subgrupos começa no salvo, senão no primeiro', () => {
-    assert.deepEqual(initialSubs({ noticias: 'global', oficina: 'lixo' }, COM_OFICINA), { noticias: 'global', estudos: 'em-alta', oficina: 'nacional' });
-    assert.deepEqual(initialSubs({ noticias: undefined }), { noticias: 'nacional', estudos: 'em-alta' });
+    assert.deepEqual(initialSubs({ noticias: 'global', oficina: 'lixo' }, COM_OFICINA), { noticias: 'global', estudos: 'radar', oficina: 'nacional' });
+    assert.deepEqual(initialSubs({ noticias: undefined }), { noticias: 'nacional', estudos: 'radar' });
   });
 
   test('contagens por feira não colidem entre subgrupos de mesmo id', () => {
@@ -329,7 +335,7 @@ describe('registro de feiras genérico', () => {
     assert.deepEqual(counts.oficina, { nacional: 5 });
     assert.equal(counts.noticias.favoritos, 2);
     assert.equal(counts.noticias.nacional, 0);
-    assert.deepEqual(counts.estudos, { 'em-alta': undefined }, 'Em alta sem dados ainda: sem número');
+    assert.deepEqual(counts.estudos, { radar: undefined }, 'Radar sem dados ainda: sem número');
   });
 
   test('a lateral desenha a feira nova com hrefs de routeHash e contagens da própria feira', () => {
@@ -342,10 +348,10 @@ describe('registro de feiras genérico', () => {
     assert.equal((html.match(/aria-current/g) || []).length, 1);
   });
 
-  test('a view vem do registro: Estudos monta o Em alta, Notícias é HTML fixo', () => {
+  test('a view vem do registro: Estudos monta o Radar, Notícias é HTML fixo', () => {
     const byId = Object.fromEntries(FEIRAS.map((f) => [f.id, f]));
-    assert.equal(byId.estudos.view({ sub: 'em-alta' }), StudiesHot({ sub: 'em-alta' }));
-    assert.match(byId.estudos.view({ sub: 'em-alta' }), /EST-ALTA/);
+    assert.equal(byId.estudos.view({ sub: 'radar' }), StudiesHot({ sub: 'radar' }));
+    assert.match(byId.estudos.view({ sub: 'radar' }), /EST-RADAR/);
     assert.equal(byId.noticias.view, undefined);
     assert.equal(byId.noticias.pref, 'aba');
   });
@@ -362,16 +368,16 @@ describe('lateral', () => {
     assert.match(html, /href="#\/noticias\/favoritos"[^>]*>Favoritos <span class="count">0<\/span>/);
     assert.match(html, /href="#\/noticias\/global"[^>]*aria-current="page"/);
     assert.doesNotMatch(html, /href="#\/noticias\/nacional"[^>]*aria-current/);
-    assert.match(html, /href="#\/estudos\/em-alta"[^>]*>Em alta<\/a>/);
+    assert.match(html, /href="#\/estudos\/radar"[^>]*>Radar<\/a>/);
   });
 
-  test('Estudos ativa marca o subgrupo Em alta', () => {
-    const html = Sidebar({ feiras: FEIRAS, route: { feira: 'estudos', sub: 'em-alta' }, counts });
-    assert.match(html, /href="#\/estudos\/em-alta"[^>]*aria-current="page"/);
+  test('Estudos ativa marca o subgrupo Radar', () => {
+    const html = Sidebar({ feiras: FEIRAS, route: { feira: 'estudos', sub: 'radar' }, counts });
+    assert.match(html, /href="#\/estudos\/radar"[^>]*aria-current="page"/);
     assert.equal((html.match(/aria-current/g) || []).length, 1);
   });
 
-  test('Em alta: botão de idioma no card, a escolha do item vence a do tema', () => {
+  test('Radar: botão de idioma no card, a escolha do item vence a do tema', () => {
     const base = { item, uid: 'EST-IA-01', ia: { pronto: false }, open: false, lesson: '', fetching: false };
     assert.match(StudyCard({ ...base, lang: 'pt' }), /<\/a><button class="lang-pill" data-act="est-card-lang" aria-pressed="true"[^>]*>EN→PT</);
     assert.match(StudyCard({ ...base, lang: 'orig' }), /data-act="est-card-lang" aria-pressed="false" title="Traduzir esta matéria">EN</);
@@ -381,9 +387,22 @@ describe('lateral', () => {
     assert.equal(itemLangOf({ ...estudos, overrides: new Map() }, item), 'pt');
   });
 
-  test('Em alta antes de carregar: aviso, sem botões', () => {
-    const html = StudiesHot({ sub: 'em-alta' });
-    assert.match(html, /EST-ALTA/);
+  test('Radar antes de carregar: aviso, sem botões', () => {
+    const html = StudiesHot({ sub: 'radar' });
+    assert.match(html, /EST-RADAR/);
     assert.doesNotMatch(html, /<button|data-act=/);
+  });
+
+  test('Radar: uma seção por tema, com nome em português, e tema desconhecido vai para Geral', () => {
+    const itens = [
+      { ...item, id: 's1', area: 'seguranca' },
+      { ...item, id: 'd1', area: 'devops' },
+      { ...item, id: 'x1', area: 'astrologia' },
+    ];
+    const estudos = { items: itens, meta: { fontes: [] }, ia: { pronto: false }, open: new Set(), lessons: new Map(), views: new Map(), limits: {} };
+    const html = StudiesHot({ sub: 'radar', estudos });
+    for (const nome of ['PHP', 'Arquitetura', 'IA &amp; Claude', 'Azure', 'Segurança', 'Web', 'Dados', 'DevOps', 'Carreira', 'Geral']) assert.match(html, new RegExp(`<h2>${nome}</h2>`), nome);
+    for (const uid of ['EST-PHP', 'EST-ARQ', 'EST-IA', 'EST-AZ', 'EST-GER', 'EST-SEG-01', 'EST-DEVOPS-01', 'EST-GER-01']) assert.match(html, new RegExp(uid), uid);
+    assert.match(html, /<h2>Radar<\/h2>/);
   });
 });

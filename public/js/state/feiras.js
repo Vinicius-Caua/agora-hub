@@ -4,7 +4,8 @@
  *
  * Campos de cada feira:
  *   id, nome, uid       endereço (#/<id>), título na lateral e ID visível
- *   subgrupos           [{ id, nome, count?(state) }]; vazio = o título da feira é o link
+ *   subgrupos           [{ id, nome, count?(state), apelidos? }]; vazio = o título da feira é o link;
+ *                       apelidos = ids antigos que caem neste subgrupo (#/estudos/em-alta → radar)
  *   pref?               chave da preferência que guarda o último subgrupo aberto
  *   view?(props)        componente que desenha o conteúdo ({ sub, estudos }); sem view = HTML fixo no index.html
  *   emBreve?            marca "em breve" na lateral
@@ -30,7 +31,7 @@ export const FEIRAS = [
     nome: 'Feira de Estudos',
     uid: 'ESTUDOS',
     // sem dados ainda (carregam depois das notícias): sem número na lateral
-    subgrupos: [{ id: 'em-alta', nome: 'Em alta', count: (state) => state.estudos?.items?.length }],
+    subgrupos: [{ id: 'radar', nome: 'Radar', apelidos: ['em-alta'], count: (state) => state.estudos?.items?.length }],
     view: StudiesHot, // os dados chegam pelo hooks/useEstudos.js, que redesenha a feira
   },
 ];

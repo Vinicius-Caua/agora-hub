@@ -10,10 +10,13 @@ const NOTICIAS = 'noticias';
 export const TABS = FEIRAS.find((f) => f.id === NOTICIAS).subgrupos.map((s) => s.id);
 
 const hasSub = (feira, sub) => feira.subgrupos.some((s) => s.id === sub);
+/** Subgrupo que tem `sub` como apelido (id antigo), se houver. */
+const aliasOf = (feira, sub) => feira.subgrupos.find((s) => s.apelidos?.includes(sub))?.id;
 
-/** Subgrupo pedido, senão o salvo, senão o primeiro. */
+/** Subgrupo pedido (ou o dono do apelido), senão o salvo, senão o primeiro. */
 function pickSub(feira, sub, saved) {
   if (hasSub(feira, sub)) return sub;
+  if (aliasOf(feira, sub)) return aliasOf(feira, sub);
   return hasSub(feira, saved) ? saved : feira.subgrupos[0].id;
 }
 

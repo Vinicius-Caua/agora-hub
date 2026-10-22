@@ -1,6 +1,6 @@
 /**
  * Ambiente de teste de ponta a ponta: um servidor "mundo externo" falso (feeds, matérias,
- * LibreTranslate, Piper e cotações) e o painel rodando de verdade (`node src/server.js`) apontado para ele.
+ * LibreTranslate, Piper, cotações, API do Stack Exchange e catálogo KEV da CISA) e o painel rodando de verdade (`node src/server.js`) apontado para ele.
  * Os testes de regressão só falam com o painel por HTTP/navegador, então valem para qualquer
  * organização interna do código.
  */
@@ -123,6 +123,24 @@ const MERCADO = {
   'BRL=X': { meta: { regularMarketPrice: 5.04, chartPreviousClose: 5.1, currency: 'BRL', regularMarketTime: 1792674000 } },
 };
 
+/** API do Stack Exchange falsa (/se/2.3/questions): mesmo formato da real, títulos com entidades HTML. */
+const stackExchange = (tagged) => ({
+  items: [
+    { title: `Best way to structure a ${tagged} monolith &amp; why it&#39;s hard?`, link: `https://stackoverflow.com/questions/1001/${tagged}`, creation_date: Math.floor(hoursAgo(5) / 1000), score: 57, tags: [tagged, 'architecture'], answer_count: 4 },
+  ],
+  has_more: false,
+  quota_max: 300,
+  quota_remaining: 299,
+});
+
+/** Catálogo KEV da CISA falso (/cisa/kev.json). */
+const cisaKev = () => ({
+  title: 'CISA Catalog of Known Exploited Vulnerabilities',
+  vulnerabilities: [
+    { cveID: 'CVE-2026-0101', vendorProject: 'PHP Group', product: 'PHP', vulnerabilityName: 'PHP CGI Argument Injection Vulnerability', dateAdded: hoursAgo(30).toISOString().slice(0, 10), shortDescription: 'PHP CGI contains an argument injection vulnerability.' },
+  ],
+});
+
 const readBody = (req) =>
   new Promise((resolve) => {
     let data = '';
@@ -132,7 +150,7 @@ const readBody = (req) =>
 
 /** Sobe o "mundo externo" falso. Guarda as chamadas recebidas para os testes conferirem. */
 async function startExternal() {
-  const calls = { translate: [], falar: [] };
+  const calls = { translate: [], falar: [], stackexchange: [] };
   let base = '';
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -165,6 +183,11 @@ async function startExternal() {
       if (!result) return send(404, 'application/json', JSON.stringify({ chart: { result: null, error: { code: 'Not Found' } } }));
       return send(200, 'application/json', JSON.stringify({ chart: { result: [result], error: null } }));
     }
+    if (url.pathname === '/se/2.3/questions') {
+      calls.stackexchange.push(Object.fromEntries(url.searchParams));
+      return send(200, 'application/json; charset=utf-8', JSON.stringify(stackExchange(url.searchParams.get('tagged'))));
+    }
+    if (url.pathname === '/cisa/kev.json') return send(200, 'application/json', JSON.stringify(cisaKev()));
     if (url.pathname === '/voz/vozes') return send(200, 'application/json', JSON.stringify(VOZES));
     if (url.pathname === '/voz/falar' && req.method === 'POST') {
       calls.falar.push(await readBody(req));
@@ -187,6 +210,18 @@ function writeFontes(dir, base) {
     { id: 'teste-quebrada', nome: 'Quebrada', regiao: 'global', area: 'geral', url: 'http://127.0.0.1:1/nada' },
   ];
   const file = path.join(dir, 'fontes.json');
+  fs.writeFileSync(file, JSON.stringify({ fontes }));
+  return file;
+}
+
+/** Fontes de estudo (opção `estudos`): uma de cada tipo, no schema novo (tema, família, tipo). */
+function writeEstudosFontes(dir, base) {
+  const fontes = [
+    { id: 'teste-est-rss', nome: 'Blog Teste', familia: 'engenharia', tema: 'arquitetura', idioma: 'en', url: `${base}/rss/global` },
+    { id: 'teste-se-php', nome: 'Stack Overflow (php)', familia: 'comunidade', tema: 'php', tipo: 'stackexchange', idioma: 'en', url: `${base}/se/2.3/questions?order=desc&sort=votes&tagged=php&site=stackoverflow&pagesize=30` },
+    { id: 'teste-cisa-kev', nome: 'CISA KEV', familia: 'gov-seguranca', tema: 'seguranca', tipo: 'cisa-kev', idioma: 'en', url: `${base}/cisa/kev.json`, intervalMin: 360 },
+  ];
+  const file = path.join(dir, 'estudos-fontes.json');
   fs.writeFileSync(file, JSON.stringify({ fontes }));
   return file;
 }
@@ -230,7 +265,7 @@ export async function waitFor(check, { timeout = 20000, every = 150, what = 'con
 
 /**
  * Sobe tudo e espera a primeira coleta e as traduções terminarem.
- * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }).
+ * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }); `options.estudos` liga fontes de estudo falsas.
  */
 export async function startPainel(options = {}) {
   const ext = await startExternal();
@@ -247,7 +282,8 @@ export async function startPainel(options = {}) {
     COTACOES_FILE: writeCotacoes(dir),
     EDITION_TIME: '24:00', // nunca dispara sozinha durante o teste
     FETCH_TIMEOUT_MS: '3000',
-    ESTUDOS_FONTES_FILE: path.join(dir, 'sem-fontes-de-estudo.json'), // não existe: a Feira de Estudos não sai para a rede
+    // sem `estudos`, o arquivo não existe: a Feira de Estudos fica sem fontes
+    ESTUDOS_FONTES_FILE: options.estudos ? writeEstudosFontes(dir, ext.base) : path.join(dir, 'sem-fontes-de-estudo.json'),
     IA_URL: '', // sem o container ia nos testes
     ...options.env,
   };

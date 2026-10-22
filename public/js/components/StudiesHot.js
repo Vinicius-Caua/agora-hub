@@ -6,12 +6,20 @@ import { LangPill } from './Card.js';
 import { Lesson } from './Lesson.js';
 import { TranslatorButton } from './Section.js';
 
-/** Temas da Feira de Estudos, na ordem da tela, com o prefixo do ID visível. */
+/**
+ * Temas do Radar (o `tema` do catálogo, que chega no item como `area`), na ordem da tela,
+ * com o prefixo do ID visível. Os IDs dos cinco primeiros temas vêm do MVP e não mudam.
+ */
 export const TEMAS = [
   { area: 'php', title: 'PHP', uid: 'EST-PHP' },
   { area: 'arquitetura', title: 'Arquitetura', uid: 'EST-ARQ' },
   { area: 'ia', title: 'IA & Claude', uid: 'EST-IA' },
   { area: 'azure', title: 'Azure', uid: 'EST-AZ' },
+  { area: 'seguranca', title: 'Segurança', uid: 'EST-SEG' },
+  { area: 'web', title: 'Web', uid: 'EST-WEB' },
+  { area: 'dados', title: 'Dados', uid: 'EST-DADOS' },
+  { area: 'devops', title: 'DevOps', uid: 'EST-DEVOPS' },
+  { area: 'carreira', title: 'Carreira', uid: 'EST-CAR' },
   { area: 'geral', title: 'Geral', uid: 'EST-GER' },
 ];
 
@@ -93,28 +101,30 @@ function TemaSection({ tema, cards, rest, estudos }) {
       ${TranslatorButton({ key: `estudos-${tema.area}`, lang: langOf(estudos)(`estudos-${tema.area}`), act: 'est-lang' })}
       <span class="uid">${tema.uid}</span>
     </header>
-    ${cards || '<div class="empty">Nada em alta neste tema nos últimos dias.</div>'}
+    ${cards || '<div class="empty">Nada no Radar neste tema nos últimos dias.</div>'}
     ${when(rest > 0, `<div class="section-foot"><button class="btn small" data-act="est-more" data-area="${tema.area}">Mostrar mais ${Math.min(rest, STUDY_PAGE)} de ${rest}</button></div>`)}
   </section>`;
 }
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** Texto do status de uma fonte. Reddit limitado (429): mantém a última contagem boa e diz quando tenta de novo. */
-export function sourceInfo(f, intervalMin = 30) {
+/** Quando a fonte limitada tenta de novo: a hora que o servidor deu, senão a próxima volta do ritmo dela. */
+const retryAt = (f) => (f.status.retryAt ? Date.parse(f.status.retryAt) : Date.parse(f.status.lastFetchAt) + (f.intervalMin || 60) * 60000);
+
+/** Texto do status de uma fonte. Limitada (429): mantém a última contagem boa e diz quando tenta de novo. */
+export function sourceInfo(f) {
   const s = f.status;
   if (!s) return 'aguardando';
   if (s.ok) return `${s.count} itens`;
   if (!/HTTP 429/.test(s.error || '')) return esc(s.error);
-  const retry = hhmm(Date.parse(s.lastFetchAt) + intervalMin * 60000);
-  return `${f.kept ? `${f.kept} itens · ` : ''}Reddit limitou, tenta de novo às ${retry}`;
+  return `${f.kept ? `${f.kept} itens · ` : ''}limitou, tenta de novo às ${hhmm(retryAt(f))}`;
 }
 
-const sourceRow = (f, intervalMin) => {
+const sourceRow = (f) => {
   const s = f.status;
   const limited = s && !s.ok && /HTTP 429/.test(s.error || '');
   const cls = s && !s.ok ? (limited && f.kept ? 'warn' : 'err') : '';
-  return `<li class="${cls}"><i></i><span>${esc(f.nome)}</span><em>${sourceInfo(f, intervalMin)}</em></li>`;
+  return `<li class="${cls}"><i></i><span>${esc(f.nome)}</span><em>${sourceInfo(f)}</em></li>`;
 };
 
 function Aside({ grupos, meta }) {
@@ -131,7 +141,7 @@ function Aside({ grupos, meta }) {
     </section>
     <section class="panel">
       <div class="panel-head"><h2>Fontes</h2><span class="src-health">${ok} de ${fontes.length} ok</span><span class="uid">EST-FONTES</span></div>
-      <ul class="src-list">${fontes.map((f) => sourceRow(f, meta?.intervalMin)).join('')}</ul>
+      <ul class="src-list">${fontes.map(sourceRow).join('')}</ul>
     </section>
   </aside>`;
 }
@@ -143,8 +153,9 @@ export function progressNote(estudos) {
   if (meta?.fetching) {
     const fontes = meta.fontes || [];
     const since = Date.parse(meta.startedAt);
+    const total = meta.collecting || fontes.length; // o ritmo por fonte coleta só as devidas
     const done = fontes.filter((f) => Date.parse(f.status?.lastFetchAt) >= since).length;
-    const count = since && fontes.length ? ` · ${done} de ${fontes.length} fontes` : '';
+    const count = since && total ? ` · ${Math.min(done, total)} de ${total} fontes` : '';
     return `Coletando fontes de estudo… (o Reddit vai devagar para não ser bloqueado)${count}`;
   }
   if (meta?.translating && meta.pendingTranslation) return `Traduzindo títulos… ${plural(meta.pendingTranslation, 'item restante', 'itens restantes')}`;
@@ -161,11 +172,11 @@ function Header({ estudos }) {
   return `
   <header class="est-head">
     <div>
-      <h2>Em alta</h2>
+      <h2>Radar</h2>
       <p class="dateline">${plural(items?.length || 0, 'item', 'itens')} dos últimos ${meta?.retentionDays || 14} dias <span class="dot-sep"></span> ${last} <span class="dot-sep"></span> <span class="est-ia ${ia?.pronto ? 'on' : ''}" title="${esc(ia?.pronto ? '' : IA_HELP)}"><i></i>${iaNote}</span></p>
     </div>
     <button class="btn primary ${busy(estudos) ? 'is-busy' : ''}" data-act="est-refresh">${ICON.refresh}Atualizar</button>
-    <span class="uid">EST-ALTA</span>
+    <span class="uid">EST-RADAR</span>
     ${when(note, () => `<p class="est-progress" role="status">${esc(note)}</p>`)}
   </header>`;
 }
@@ -181,13 +192,13 @@ export function studyCardHtml(estudos, item, uid, now = Date.now()) {
 }
 
 /**
- * View da Feira de Estudos ("Em alta"): itens agrupados por tema.
+ * View da Feira de Estudos (Radar): itens agrupados por tema.
  * props: sub, estudos ({ items, meta, ia, open, lessons, views, limits, error })
  */
 export function StudiesHot({ estudos }) {
   if (!estudos?.items) {
-    const msg = estudos?.error ? `Não foi possível carregar: ${esc(estudos.error)}` : 'Carregando o que está em alta…';
-    return `<main class="wrap est"><section class="welcome"><span class="uid">EST-ALTA</span><h2>Em alta</h2><p>${msg}</p></section></main>`;
+    const msg = estudos?.error ? `Não foi possível carregar: ${esc(estudos.error)}` : 'Carregando o Radar…';
+    return `<main class="wrap est"><section class="welcome"><span class="uid">EST-RADAR</span><h2>Radar</h2><p>${msg}</p></section></main>`;
   }
   const grupos = groupByTema(estudos.items);
   const sections = grupos

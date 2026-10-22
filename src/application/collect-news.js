@@ -57,7 +57,17 @@ export function createCollectNews({ news, feeds, configFiles, pruneNews, retenti
   /** Lê o feed da fonte; se falhar, tenta os endereços de `alternativas` na ordem (o último erro vale). */
   async function readWithFallback(fonte) {
     const [first, ...rest] = [fonte.url, ...(fonte.alternativas || [])];
-    return rest.reduce((attempt, url) => attempt.catch(() => feeds.read(url)), feeds.read(first));
+    return rest.reduce((attempt, url) => attempt.catch(() => feeds.read(url, fonte)), feeds.read(first, fonte));
+  }
+
+  /**
+   * Limite de pedidos (429) com espera conhecida: guarda a hora em que a fonte libera
+   * (o ritmo por fonte do Radar só tenta depois dela). Sem limite, apaga a de antes
+   * (undefined some no JSON); quem nunca foi limitado não ganha o campo.
+   */
+  function retryPatch(id, err) {
+    if (err?.retryAfterSec) return { retryAt: new Date(now() + err.retryAfterSec * 1000).toISOString() };
+    return news.sourceStatus(id)?.retryAt ? { retryAt: undefined } : {};
   }
 
   async function collectSource(fonte, rules, index) {
@@ -66,29 +76,30 @@ export function createCollectNews({ news, feeds, configFiles, pruneNews, retenti
     try {
       const entries = await readWithFallback(fonte);
       const { fresh, blocked } = ingest(entries, fonte, rules, index);
-      news.setSourceStatus(fonte.id, { ok: true, error: null, count: entries.length, blocked, ...timing() });
+      news.setSourceStatus(fonte.id, { ok: true, error: null, count: entries.length, blocked, ...retryPatch(fonte.id), ...timing() });
       return fresh;
     } catch (err) {
-      news.setSourceStatus(fonte.id, { ok: false, error: errorMessage(err), ...timing() });
+      news.setSourceStatus(fonte.id, { ok: false, error: errorMessage(err), ...retryPatch(fonte.id, err), ...timing() });
       return [];
     }
   }
 
-  async function collect() {
+  /** `selected`: só estas fontes (ritmo por fonte do Radar); sem ela, todas. */
+  async function collect(selected) {
     const rules = loadRules();
     cleanup(rules);
     const fontes = configFiles.readSources();
     news.forgetSourcesExcept(fontes.map((f) => f.id));
     const index = new Map(news.all().map((item) => [titleKey(item), item.id]));
-    const results = await pool(fontes, concurrency, (fonte) => collectSource(fonte, rules, index));
+    const results = await pool(selected ?? fontes, concurrency, (fonte) => collectSource(fonte, rules, index));
     news.updateMeta({ lastFetchAt: new Date(now()).toISOString() });
     news.save();
     return results.flat().filter((r) => r?.id);
   }
 
   return {
-    run() {
-      running ||= collect().finally(() => (running = null));
+    run(selected) {
+      running ||= collect(selected).finally(() => (running = null));
       return running;
     },
     isRunning: () => Boolean(running),

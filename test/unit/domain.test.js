@@ -10,6 +10,8 @@ import { createQuote } from '../../src/domain/quote.js';
 import { createNewsItem, findDuplicateIds, mergeNewsItem, needsTranslation, pickImage } from '../../src/domain/news-item.js';
 import { createTagger } from '../../src/domain/tagger.js';
 import { stripHtml, truncate } from '../../src/domain/text.js';
+import { dueSources, forcedSources } from '../../src/domain/source-pacing.js';
+import { intervalOf, mergeStudySources, normalizeStudySource } from '../../src/domain/study-source.js';
 
 const readConfig = (name) => JSON.parse(fs.readFileSync(new URL(`../../config/${name}`, import.meta.url)));
 const tagger = createTagger(readConfig('tags.json'));
@@ -172,5 +174,72 @@ describe('cotação', () => {
     const q = createQuote({ ...def, casas: undefined }, { price: 100.001, previousClose: 100, currency: 'USD' });
     assert.equal(q.direction, 0);
     assert.equal(q.casas, 2);
+  });
+});
+
+describe('Radar: fontes e ritmo por fonte', () => {
+  const MIN = 60000;
+  const at = (min) => new Date(NOW - min * MIN).toISOString();
+  const blog = { id: 'blog', url: 'https://blog.example/feed' };
+  const lenta = { id: 'docs', url: 'https://docs.example/feed', intervalMin: 360 };
+  const reddit = { id: 'r', url: 'https://www.reddit.com/r/PHP/top/.rss?t=week' };
+
+  test('intervalo padrão 60 min, Reddit 120, e o da fonte vence', () => {
+    assert.equal(intervalOf(blog), 60);
+    assert.equal(intervalOf(reddit), 120);
+    assert.equal(intervalOf(lenta), 360);
+    assert.equal(intervalOf({ ...reddit, intervalMin: 30 }), 30);
+  });
+
+  test('dueSources: nunca coletada é devida; respeita o intervalo de cada fonte', () => {
+    const ids = (status) => dueSources([blog, lenta, reddit], status, NOW).map((f) => f.id);
+    assert.deepEqual(ids({}), ['blog', 'docs', 'r']);
+    assert.deepEqual(ids({ blog: { lastFetchAt: at(59) }, docs: { lastFetchAt: at(359) }, r: { lastFetchAt: at(119) } }), []);
+    assert.deepEqual(ids({ blog: { lastFetchAt: at(61) }, docs: { lastFetchAt: at(61) }, r: { lastFetchAt: at(61) } }), ['blog']);
+    assert.deepEqual(ids({ blog: { lastFetchAt: at(60) }, docs: { lastFetchAt: at(360) }, r: { lastFetchAt: at(120) } }), ['blog', 'docs', 'r']);
+  });
+
+  test('dueSources: um 429 com hora de liberação só volta depois dela', () => {
+    const limitado = (retryMin) => ({ r: { ok: false, error: 'HTTP 429', lastFetchAt: at(500), retryAt: new Date(NOW + retryMin * MIN).toISOString() } });
+    assert.deepEqual(dueSources([reddit], limitado(5), NOW), [], 'antes da liberação, mesmo com o intervalo vencido');
+    assert.deepEqual(dueSources([reddit], limitado(0), NOW), [reddit]);
+    assert.deepEqual(dueSources([reddit], { r: { lastFetchAt: at(1), retryAt: at(0.5) } }, NOW), [reddit], 'liberação passada vale antes do intervalo');
+  });
+
+  test('forcedSources (Atualizar): todas, menos Reddit buscado há menos de 30 min ou ainda limitado', () => {
+    const ids = (status) => forcedSources([blog, lenta, reddit], status, NOW).map((f) => f.id);
+    assert.deepEqual(ids({ blog: { lastFetchAt: at(1) }, docs: { lastFetchAt: at(1) }, r: { lastFetchAt: at(29) } }), ['blog', 'docs']);
+    assert.deepEqual(ids({ r: { lastFetchAt: at(31) } }), ['blog', 'docs', 'r']);
+    assert.deepEqual(ids({ r: { lastFetchAt: at(90), retryAt: new Date(NOW + MIN).toISOString() } }), ['blog', 'docs']);
+  });
+
+  test('normalizeStudySource: tema vira area (o resto do código usa area), tipo padrão rss', () => {
+    const f = normalizeStudySource({ id: 'x', nome: 'X', familia: 'comunidade', tema: 'seguranca', url: 'u' });
+    assert.equal(f.area, 'seguranca');
+    assert.equal(f.tema, 'seguranca');
+    assert.equal(f.regiao, 'estudos');
+    assert.equal(f.tipo, 'rss');
+    assert.equal(normalizeStudySource({ id: 'velha', area: 'php', url: 'u' }).tema, 'php', 'schema antigo (area) continua valendo');
+    assert.equal(normalizeStudySource({ id: 'sem', url: 'u' }).area, 'geral');
+  });
+
+  test('mergeStudySources: junta config e extras, sem repetir id, sem as desligadas', () => {
+    const merged = mergeStudySources([{ id: 'a', tema: 'php', url: '1' }, { id: 'b', tema: 'ia', url: '2', ativo: false }], [{ id: 'a', tema: 'web', url: '3' }, { id: 'c', tema: 'web', url: '4' }]);
+    assert.deepEqual(merged.map((f) => [f.id, f.url]), [['a', '1'], ['c', '4']]);
+  });
+
+  test('o catálogo real tem 80+ fontes, ids únicos, tema e família válidos', () => {
+    const { fontes } = readConfig('estudos-fontes.json');
+    const TEMAS = ['php', 'arquitetura', 'ia', 'azure', 'seguranca', 'web', 'dados', 'devops', 'carreira', 'geral'];
+    const FAMILIAS = ['docs-oficiais', 'engenharia', 'comunidade', 'ia', 'azure', 'gov-seguranca', 'padroes-pesquisa', 'video', 'pt-br', 'ferramentas'];
+    assert.ok(fontes.length >= 80, `${fontes.length} fontes`);
+    assert.equal(new Set(fontes.map((f) => f.id)).size, fontes.length, 'ids únicos');
+    for (const f of fontes) {
+      assert.ok(TEMAS.includes(f.tema), `${f.id}: tema ${f.tema}`);
+      assert.ok(FAMILIAS.includes(f.familia), `${f.id}: família ${f.familia}`);
+      assert.ok(['rss', 'stackexchange', 'cisa-kev'].includes(f.tipo ?? 'rss'), `${f.id}: tipo ${f.tipo}`);
+      assert.ok(['pt', 'en'].includes(f.idioma), `${f.id}: idioma ${f.idioma}`);
+    }
+    for (const familia of FAMILIAS) assert.ok(fontes.some((f) => f.familia === familia), `família ${familia} sem fonte`);
   });
 });

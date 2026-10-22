@@ -34,7 +34,7 @@ export const state = {
   langMode: {}, // seção -> 'pt' | 'orig'
   newIds: new Set(), // recém-chegadas (piscam)
   connected: false,
-  /** Feira de Estudos ("Em alta"): carregada pelo hooks/useEstudos.js, sem atrasar as notícias. */
+  /** Feira de Estudos (Radar): carregada pelo hooks/useEstudos.js, sem atrasar as notícias. */
   estudos: {
     items: null, // null = ainda não carregou
     meta: null,

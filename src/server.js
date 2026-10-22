@@ -19,8 +19,13 @@ import { createTranslateArticle } from './application/translate-article.js';
 import { createTranslateHeadlines } from './application/translate-headlines.js';
 import { createStudies } from './application/studies.js';
 import { createStudyLesson } from './application/study-lesson.js';
+import { createStudyScheduler } from './application/study-scheduler.js';
 import { createClaudeIaClient } from './infrastructure/ai/claude-ia-client.js';
+import { createStudySources } from './infrastructure/config/study-sources.js';
+import { createCisaKevReader } from './infrastructure/feeds/cisa-kev-reader.js';
 import { createSerialHostFeedReader } from './infrastructure/feeds/serial-host-feed-reader.js';
+import { createSourceReader } from './infrastructure/feeds/source-readers.js';
+import { createStackExchangeReader } from './infrastructure/feeds/stackexchange-reader.js';
 import { createArticleExtractor } from './infrastructure/articles/readability-extractor.js';
 import { createConfigFiles } from './infrastructure/config/config-files.js';
 import { config } from './infrastructure/config/env.js';
@@ -78,6 +83,7 @@ const newsroom = createNewsroom({
 
 /* ----------------------------- Feira de Estudos ----------------------------- */
 // Store, fontes e coleta próprios: estudos e notícias nunca se misturam. Tags e filtros são os mesmos.
+// Radar: cada fonte tem o seu ritmo (study-scheduler.js); tipos rss, stackexchange e cisa-kev.
 
 const estudosDir = path.join(config.dataDir, 'estudos');
 fs.mkdirSync(estudosDir, { recursive: true });
@@ -85,12 +91,21 @@ const estudosRepo = createNewsRepository(estudosDir);
 const estudosFiles = createConfigFiles({ ...config, fontesFile: config.estudosFontesFile });
 const noFiles = { has: () => false, remove: () => {} }; // estudos não têm favoritos, matérias nem lidas
 const pruneEstudos = createPruneNews({ news: estudosRepo, favorites: noFiles, articles: noFiles, reads: noFiles, retentionDays: config.estudosRetentionDays });
-const readEstudosSources = () => (fs.existsSync(config.estudosFontesFile) ? estudosFiles.readSources() : []);
-const REDDIT_FRESH_MS = { manual: 30 * 60000, relógio: 2 * 3600000, início: 2 * 3600000 }; // Reddit: top da semana muda devagar
-let redditFreshMs = REDDIT_FRESH_MS.relógio;
+const studySources = createStudySources({ fontesFile: config.estudosFontesFile, extrasFile: path.join(estudosDir, 'fontes-extras.json') });
+const readEstudosSources = studySources.read;
+// Um pedido por vez no Reddit (429 com várias consultas juntas) e na API do Stack Exchange.
+const studyReaders = createSerialHostFeedReader({
+  hosts: ['api.stackexchange.com'],
+  gapMs: 1000,
+  feeds: createSerialHostFeedReader({
+    hosts: ['reddit.com'],
+    gapMs: 15000,
+    feeds: createSourceReader({
+      readers: { rss: feeds, stackexchange: createStackExchangeReader({ fetchText }), 'cisa-kev': createCisaKevReader({ fetchText }) },
+    }),
+  }),
+});
 const studies = createStudies({
-  onStart: (reason) => (redditFreshMs = REDDIT_FRESH_MS[reason] ?? REDDIT_FRESH_MS.relógio),
-  intervalMin: config.estudosIntervalMin,
   repo: estudosRepo,
   readSources: readEstudosSources,
   retentionDays: config.estudosRetentionDays,
@@ -98,12 +113,17 @@ const studies = createStudies({
   translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias
   collect: createCollectNews({
     news: estudosRepo,
-    feeds: createSerialHostFeedReader({ feeds, hosts: ['reddit.com'], gapMs: 15000, freshMs: () => redditFreshMs }), // Reddit: um por vez, com folga (429)
+    feeds: studyReaders,
     configFiles: { ...estudosFiles, readSources: readEstudosSources },
     pruneNews: pruneEstudos,
     retentionDays: config.estudosRetentionDays,
     concurrency: config.fetchConcurrency,
   }),
+});
+const radar = createStudyScheduler({
+  collectSome: (fontes, reason) => studies.refresh(reason, fontes),
+  fontes: readEstudosSources,
+  statusOf: (id) => estudosRepo.sourceStatus(id),
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
 const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find });
@@ -125,6 +145,7 @@ const app = createHttpApp({
   reads: createReads({ reads: readsRepo, news, favorites: favoritesRepo }),
   getQuotes: createGetQuotes({ configFiles, market, ttlMs: config.cotacoesCacheMin * 60000 }),
   studies,
+  radar,
   studyLesson,
   ia,
 });
@@ -135,10 +156,9 @@ app.listen(config.port, () => {
   console.log(`Ágora rodando em http://localhost:${config.port}`);
   pruneNews();
   setTimeout(() => newsroom.refresh('início'), 1000);
-  setTimeout(() => studies.refresh('início'), 3000);
+  setTimeout(() => radar.runNow(), 3000); // só as fontes devidas: o ritmo sobrevive ao reinício
+  radar.start();
 });
-
-setInterval(() => studies.refresh('relógio'), config.estudosIntervalMin * 60000);
 
 startScheduler({ newsroom, news, hub, ...config });
 

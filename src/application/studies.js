@@ -1,8 +1,10 @@
 /**
- * Feira de Estudos, "Em alta": lista o que a coleta de estudos guardou (store próprio,
+ * Feira de Estudos, Radar: lista o que a coleta de estudos guardou (store próprio,
  * separado das notícias) e limpa os resumos que só têm o rodapé do agregador.
+ * Quais fontes coletar em cada vez é do relógio do Radar (study-scheduler.js).
  */
 import { needsTranslation } from '../domain/news-item.js';
+import { intervalOf } from '../domain/study-source.js';
 
 const HOUR = 3600000;
 
@@ -11,9 +13,10 @@ const NOISE = [/\s*submitted by\s+\/u\/\S+\s*(\[link\])?\s*(\[(comments|comentá
 
 export const cleanSummary = (summary = '') => NOISE.reduce((s, re) => s.replace(re, ''), summary).trim();
 
-export function createStudies({ repo, collect, translateHeadlines = async () => 0, translator = { enabled: false }, onStart = () => {}, intervalMin = 30, readSources = () => [], retentionDays, now = Date.now, log = console.log }) {
+export function createStudies({ repo, collect, translateHeadlines = async () => 0, translator = { enabled: false }, readSources = () => [], retentionDays, now = Date.now, log = console.log }) {
   let current = null; // coleta (e disparo da tradução) em andamento
   let startedAt = null;
+  let collecting = 0; // quantas fontes a coleta em andamento escolheu
   let translating = false;
 
   function list() {
@@ -26,7 +29,22 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
   }
 
   /** Fontes com o status da última coleta (para o painel de fontes da feira). */
-  const sources = () => readSources().map(({ id, nome, area, url }) => ({ id, nome, area, url, status: repo.sourceStatus(id), kept: repo.all().filter((i) => i.sourceId === id).length }));
+  function sources() {
+    const kept = new Map();
+    for (const item of repo.all()) kept.set(item.sourceId, (kept.get(item.sourceId) || 0) + 1);
+    return readSources().map((f) => ({
+      id: f.id,
+      nome: f.nome,
+      tema: f.tema,
+      area: f.area,
+      familia: f.familia,
+      tipo: f.tipo,
+      url: f.url,
+      intervalMin: intervalOf(f),
+      status: repo.sourceStatus(f.id),
+      kept: kept.get(f.id) || 0,
+    }));
+  }
 
   const pendingTranslation = () => (translator.enabled ? repo.all().filter((item) => needsTranslation(item, translator.target)).length : 0);
 
@@ -34,10 +52,10 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     lastFetchAt: repo.meta().lastFetchAt,
     fetching: Boolean(current) || collect.isRunning(),
     startedAt,
+    collecting,
     translating,
     pendingTranslation: pendingTranslation(),
     retentionDays,
-    intervalMin,
     fontes: sources(),
   });
 
@@ -57,12 +75,12 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     }
   }
 
-  async function collectAndTranslate(reason) {
-    onStart(reason);
+  async function collectAndTranslate(reason, selected) {
     startedAt = new Date(now()).toISOString();
+    collecting = selected ? selected.length : readSources().length;
     try {
-      const fresh = await collect.run();
-      log(`[estudos] coleta (${reason}): ${fresh.length} novos`);
+      const fresh = await collect.run(selected);
+      log(`[estudos] coleta (${reason}, ${selected ? selected.length : 'todas as'} fontes): ${fresh.length} novos`);
       return fresh;
     } catch (err) {
       log(`[estudos] coleta (${reason}) falhou: ${err.message}`);
@@ -72,16 +90,13 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     }
   }
 
-  /** Coleta e espera. Chamadas simultâneas reaproveitam a mesma execução. */
-  function refresh(reason) {
-    current ||= collectAndTranslate(reason).finally(() => (current = null));
+  /**
+   * Coleta (`selected`: só estas fontes; sem ela, todas) e espera.
+   * Chamadas simultâneas reaproveitam a mesma execução.
+   */
+  function refresh(reason, selected) {
+    current ||= collectAndTranslate(reason, selected).finally(() => (current = null));
     return current;
-  }
-
-  /** Dispara a coleta em segundo plano (nunca uma segunda) e devolve o estado na hora. */
-  function start(reason) {
-    refresh(reason);
-    return meta();
   }
 
   function find(id) {
@@ -89,5 +104,5 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     return item && { ...item, summary: cleanSummary(item.summary) };
   }
 
-  return { feed: () => ({ items: list(), meta: meta() }), refresh, start, translatePending, find };
+  return { feed: () => ({ items: list(), meta: meta() }), meta, refresh, translatePending, find };
 }
