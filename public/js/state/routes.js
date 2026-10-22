@@ -13,11 +13,11 @@ const READERS = {
 /** Lê o hash; vazio, desconhecido ou antigo (#card-x) cai em Notícias, na aba salva. */
 export function parseRoute(hash, savedTab) {
   const [feira, ...rest] = String(hash ?? '').replace(/^#\/?/, '').split('/');
-  return (READERS[feira] || READERS.noticias)(rest, savedTab);
+  return (Object.hasOwn(READERS, feira) ? READERS[feira] : READERS.noticias)(rest, savedTab);
 }
 
 /** Inverso de parseRoute. */
-export const routeHash = ({ feira, tab }) => (feira === 'noticias' ? `#/noticias/${tab}` : `#/${feira}`);
+export const routeHash = ({ feira, tab }) => (feira === 'noticias' ? `#/noticias/${validTab(tab)}` : `#/${feira}`);
 
 /** Rota de uma aba de Notícias. */
 export const routeForTab = (tab) => ({ feira: 'noticias', tab });

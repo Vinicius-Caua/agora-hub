@@ -236,6 +236,13 @@ describe('rotas', () => {
     }
   });
 
+  test('nome herdado de Object cai na aba salva', () => {
+    for (const hash of ['#/constructor', '#/__proto__', '#/toString', '#/hasOwnProperty']) {
+      assert.deepEqual(parseRoute(hash, 'global'), { feira: 'noticias', tab: 'global' }, hash);
+    }
+    assert.equal(routeHash({ feira: 'noticias' }), '#/noticias/nacional');
+  });
+
   test('routeHash e routeForTab são o inverso de parseRoute', () => {
     assert.equal(routeHash({ feira: 'noticias', tab: 'global' }), '#/noticias/global');
     assert.equal(routeHash({ feira: 'estudos' }), '#/estudos');
