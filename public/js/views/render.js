@@ -3,7 +3,7 @@ import { Card } from '../components/Card.js';
 import { Dateline } from '../components/Dateline.js';
 import { ListenButton, listenLabel } from '../components/ListenButton.js';
 import { LiveItem, liveSubtitle } from '../components/LiveList.js';
-import { QuoteItem } from '../components/Quotes.js';
+import { QuoteGroup, QuotesTicker } from '../components/Quotes.js';
 import { Reader } from '../components/Reader.js';
 import { Section } from '../components/Section.js';
 import { SourceOptions, SourceRow, sourcesHealth } from '../components/SourcesPanel.js';
@@ -90,6 +90,7 @@ function sectionHtml(section) {
     hasForeign: section.list.some(isForeign),
     listenButton: listenButton(`sec|${section.key}`, 'listen-section', 'Ouvir as manchetes desta seção'),
     unread: unreadCount(state, section.list),
+    confirming: state.confirmReadSection === section.key,
   });
 }
 
@@ -152,10 +153,16 @@ export function renderTagChips() {
   $('#f-tags').innerHTML = TagChips({ tags: state.tags, selected: state.filters.tags });
 }
 
-/** Faixa COTACOES: some se não houver cotações (desligadas ou sem rede). */
+/**
+ * Carrossel COTACOES: some se não houver cotações (desligadas ou sem rede). Na atualização
+ * troca só os números, para o carrossel não voltar ao começo.
+ */
 export function renderQuotes() {
   $('#quotes-bar').hidden = !state.quotes.length;
-  $('#quotes').innerHTML = state.quotes.map(QuoteItem).join('');
+  const groups = $$('#quotes .quotes-group');
+  const sameSize = groups.length && $$('.quote', groups[0]).length === state.quotes.length;
+  if (!sameSize) return void ($('#quotes').innerHTML = QuotesTicker(state.quotes));
+  for (const group of groups) group.innerHTML = QuoteGroup(state.quotes);
 }
 
 export function renderConnection() {

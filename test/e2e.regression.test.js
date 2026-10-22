@@ -259,11 +259,14 @@ describe('interface', { skip }, () => {
     }
   });
 
-  test('COTACOES mostra os ativos com variação colorida e o que falhou', async () => {
+  test('COTACOES: carrossel com os ativos, variação colorida e o que falhou', async () => {
     const page = await abrir();
     try {
       await page.waitForSelector('#quotes-bar:not([hidden]) .quote');
-      assert.deepEqual(await texts(page, '.quote .q-name'), ['Ibovespa', 'Dólar', 'Quebrada']);
+      assert.deepEqual(await texts(page, '.quotes-group:not([aria-hidden]) .quote .q-name'), ['Ibovespa', 'Dólar', 'Quebrada']);
+      assert.equal(await page.$$eval('.quotes-group', (g) => g.length), 2, 'lista repetida para emendar a volta');
+      const anda = await page.$eval('.quotes-track', (t) => getComputedStyle(t).animationName);
+      assert.equal(anda, 'ticker');
       assert.equal(await text(page, '.quote.up .q-chg'), '▲ +1,01%');
       assert.equal(await text(page, '.quote.down .q-price'), 'R$ 5,040');
       assert.equal(await text(page, '.quote.err .q-price'), '—');
@@ -306,7 +309,13 @@ describe('interface', { skip }, () => {
       await page.waitForFunction(() => ![...document.querySelectorAll('.card.is-read')].some((c) => c.textContent.includes('Congresso discute')));
       await waitFor(async () => (await p.api('/api/feed')).body.lidas.length === 1, { what: 'desmarcar no servidor' });
 
+      // Primeiro clique só pede confirmação; o segundo marca
       const sec = '#sec-nacional-geral';
+      const lidasAntes = (await p.api('/api/feed')).body.lidas.length;
+      await page.click(`${sec} [data-act="read-section"]`);
+      await page.waitForSelector(`${sec} [data-act="read-section"].confirm`);
+      assert.match(await text(page, `${sec} [data-act="read-section"]`), /^Confirmar: marcar \d+ como lidas?$/);
+      assert.equal((await p.api('/api/feed')).body.lidas.length, lidasAntes, 'nada marcado antes de confirmar');
       await page.click(`${sec} [data-act="read-section"]`);
       await page.waitForFunction((s) => !document.querySelector(`${s} [data-act="read-section"]`), {}, sec);
       await page.waitForSelector('.toast button');

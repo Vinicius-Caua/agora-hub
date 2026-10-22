@@ -29,3 +29,19 @@ export function QuoteItem(q) {
   const dir = q.direction ?? 0;
   return `<li class="quote ${TREND[dir]}" title="${esc(quoteTitle(q))}"><span class="q-name">${esc(q.nome)}</span><span class="q-price">${esc(formatPrice(q))}</span><span class="q-chg">${ARROW[dir]} ${formatPct(q.changePct)}</span></li>`;
 }
+
+/** Segundos por ativo na volta do carrossel (velocidade de leitura confortável). */
+const SECONDS_PER_QUOTE = 4;
+
+/** Os ativos de uma volta do carrossel. */
+export const QuoteGroup = (quotes) => quotes.map(QuoteItem).join('');
+
+/**
+ * Carrossel COTACOES: a lista vai duas vezes seguidas e a faixa anda metade da largura,
+ * então o fim de uma volta emenda no começo da próxima sem pulo.
+ */
+export const QuotesTicker = (quotes) => `
+  <div class="quotes-track" style="--ticker-s: ${quotes.length * SECONDS_PER_QUOTE}s">
+    <ul class="quotes-group">${QuoteGroup(quotes)}</ul>
+    <ul class="quotes-group" aria-hidden="true">${QuoteGroup(quotes)}</ul>
+  </div>`;

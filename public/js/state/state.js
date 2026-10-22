@@ -14,6 +14,7 @@ export const state = {
   keepVisible: new Set(), // lidas agora (ao abrir): continuam na tela mesmo com "Esconder lidas"
   hideRead: prefs.get('esconder-lidas', 'off') === 'on',
   quotes: [],
+  confirmReadSection: null, // seção esperando o segundo clique de "Marcar seção como lida"
   tab: prefs.get('aba', 'nacional'),
   filters: DEFAULT_FILTERS(),
   limits: {}, // seção -> quantos cards mostrar

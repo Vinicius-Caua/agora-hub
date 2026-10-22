@@ -8,8 +8,13 @@ function TranslatorButton({ key, lang }) {
   return `<button class="btn small" data-act="lang" data-key="${key}" aria-pressed="${on}" title="${title}">${ICON.lang}Tradutor</button>`;
 }
 
-const ReadSectionButton = ({ key, unread }) =>
-  when(unread > 0, `<button class="btn small" data-act="read-section" data-key="${key}" title="Marcar as ${unread} não lidas desta seção">${ICON.check}Marcar seção como lida</button>`);
+/** Pede um segundo clique antes de marcar a seção inteira (evita marcar dezenas sem querer). */
+function ReadSectionButton({ key, unread, confirming }) {
+  if (!unread) return '';
+  const label = confirming ? `Confirmar: marcar ${unread} como ${unread === 1 ? 'lida' : 'lidas'}` : 'Marcar seção como lida';
+  const title = confirming ? 'Clique de novo para confirmar' : `Marcar as ${unread} não lidas desta seção`;
+  return `<button class="btn small ${confirming ? 'confirm' : ''}" data-act="read-section" data-key="${key}" title="${title}">${ICON.check}${label}</button>`;
+}
 
 const countText = (total, unread) => plural(total, 'notícia', 'notícias') + (unread < total ? ` · ${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : '');
 
@@ -19,9 +24,9 @@ const MoreButton = ({ key, rest, page }) =>
 /**
  * Seção de uma aba (ex.: NAC-TEC).
  * props: section ({ key, area, title, uidPrefix, list, emptyMsg }), cards (HTML), rest, page,
- *        lang, hasForeign, listenButton (HTML), unread
+ *        lang, hasForeign, listenButton (HTML), unread, confirming (esperando confirmar "Marcar seção como lida")
  */
-export function Section({ section, cards, rest, page, lang, hasForeign, listenButton, unread = section.list.length }) {
+export function Section({ section, cards, rest, page, lang, hasForeign, listenButton, unread = section.list.length, confirming = false }) {
   const { key, area, title, uidPrefix, list, emptyMsg } = section;
   return `
   <section class="section" data-area="${area}" id="sec-${key}">
@@ -31,7 +36,7 @@ export function Section({ section, cards, rest, page, lang, hasForeign, listenBu
       <span class="count">${countText(list.length, unread)}</span>
       <span class="uid">${uidPrefix}</span>
       ${when(list.length, listenButton)}
-      ${ReadSectionButton({ key, unread })}
+      ${ReadSectionButton({ key, unread, confirming })}
       ${when(hasForeign, () => TranslatorButton({ key, lang }))}
     </header>
     ${cards || `<div class="empty">${emptyMsg}</div>`}

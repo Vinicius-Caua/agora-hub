@@ -147,8 +147,16 @@ html.pre-no-ids .uid { display: none; }
 /* COTACOES */
 .quotes-bar { background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .quotes-bar .wrap { display: flex; align-items: center; gap: 12px; }
-.quotes { list-style: none; margin: 0; padding: 7px 0; display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
-.quotes::-webkit-scrollbar { display: none; }
+.quotes { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 48px), transparent); }
+.quotes-track { display: flex; width: max-content; animation: ticker var(--ticker-s, 40s) linear infinite; }
+.quotes:hover .quotes-track, .quotes:focus-within .quotes-track { animation-play-state: paused; }
+.quotes-group { list-style: none; margin: 0; padding: 7px 22px 7px 0; display: flex; gap: 22px; }
+@keyframes ticker { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .quotes { overflow-x: auto; scrollbar-width: none; }
+  .quotes-track { animation: none; }
+  .quotes-group[aria-hidden='true'] { display: none; }
+}
 .quote { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-size: 12.5px; cursor: default; }
 .q-name { color: var(--muted); font-weight: 600; }
 .q-price { font: 600 12.5px var(--mono); color: var(--ink); }
@@ -238,6 +246,7 @@ html.pre-no-ids .uid { display: none; }
 .card-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .card-actions .fav[aria-pressed='true'] { color: var(--live); border-color: color-mix(in srgb, var(--live) 40%, var(--line)); }
 .card-actions .fav[aria-pressed='true'] svg { fill: currentColor; }
+.btn.confirm { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .card-actions .read[aria-pressed='true'] { color: var(--t-verde); border-color: color-mix(in srgb, var(--t-verde) 40%, var(--line)); }
 /* Lida: apagada, mas legível; volta ao normal no hover ou com o leitor aberto */
 .card.is-read .card-main, .card.is-read .card-top, .card.is-read .thumb { opacity: 0.55; transition: opacity 0.15s; }

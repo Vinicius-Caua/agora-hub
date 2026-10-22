@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Card } from '../../public/js/components/Card.js';
 import { LiveItem } from '../../public/js/components/LiveList.js';
-import { QuoteItem, formatPct, formatPrice } from '../../public/js/components/Quotes.js';
+import { QuoteItem, QuotesTicker, formatPct, formatPrice } from '../../public/js/components/Quotes.js';
 import { Reader } from '../../public/js/components/Reader.js';
 import { Section } from '../../public/js/components/Section.js';
 import { SourceRow, sourcesHealth } from '../../public/js/components/SourcesPanel.js';
@@ -136,6 +136,8 @@ describe('componentes', () => {
     assert.match(html, /data-act="read-section"/);
     const lidas = Section({ section: { ...section, list: [item, item] }, cards: 'C', rest: 0, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L', unread: 1 });
     assert.match(lidas, /2 notícias · 1 não lida</);
+    const confirmando = Section({ section, cards: 'C', rest: 0, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L', unread: 3, confirming: true });
+    assert.match(confirmando, /class="btn small confirm"[^>]*data-act="read-section"[^>]*>.*Confirmar: marcar 3 como lidas/);
     const tudoLido = Section({ section, cards: 'C', rest: 0, page: 8, lang: 'pt', hasForeign: true, listenButton: 'L', unread: 0 });
     assert.doesNotMatch(tudoLido, /data-act="read-section"/);
     const vazia = Section({ section: { ...section, list: [] }, cards: '', rest: 0, page: 8, lang: 'pt', hasForeign: false, listenButton: 'L' });
@@ -189,6 +191,14 @@ describe('cotações', () => {
     assert.match(QuoteItem({ ...base, changePct: 1.01, direction: 1 }), /class="quote up".*▲ \+1,01%/);
     assert.match(QuoteItem({ ...base, changePct: -2, direction: -1 }), /class="quote down".*▼ −2,00%/);
     assert.match(QuoteItem({ nome: 'X', simbolo: 'X', error: 'HTTP 404' }), /class="quote err" title="X: HTTP 404".*—/);
+  });
+
+  test('carrossel repete a lista (cópia escondida do leitor de tela) e ajusta a duração', () => {
+    const quotes = [{ nome: 'X', simbolo: 'X', error: 'e' }, { nome: 'Y', simbolo: 'Y', error: 'e' }];
+    const html = QuotesTicker(quotes);
+    assert.equal((html.match(/class="quote err"/g) || []).length, 4);
+    assert.match(html, /<ul class="quotes-group" aria-hidden="true">/);
+    assert.match(html, /--ticker-s: 8s/);
   });
 });
 

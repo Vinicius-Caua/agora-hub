@@ -42,7 +42,7 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
   - fim das duplicatas (redirecionador da Folha, mesmo veículo em duas categorias)
   - refatoração em camadas, com testes de regressão
   - marcar como lida (automático ao abrir, por card e por seção) e "Esconder lidas" (22/10/2026)
-  - faixa COTACOES no topo via Yahoo Finance, lista em `config/cotacoes.json` (22/10/2026)
+  - carrossel COTACOES no topo via Yahoo Finance, lista em `config/cotacoes.json` (22/10/2026)
 - Observado: o NYT bloqueia a leitura da matéria (HTTP 403) e o feed `nyt-business` falha às vezes.
 - **Próximas ideias:**
   - camada opcional de IA (resumos, radar de notícias quentes agrupando a mesma história de várias fontes, filtro de relevância para o que escapar das regras)

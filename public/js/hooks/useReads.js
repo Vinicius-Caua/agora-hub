@@ -4,9 +4,20 @@ import { prefs } from '../core/prefs.js';
 import { api } from '../services/api.js';
 import { sectionLists } from '../state/selectors.js';
 import { state } from '../state/state.js';
-import { renderAll } from '../views/render.js';
+import { renderAll, renderSections } from '../views/render.js';
+
+const CONFIRM_MS = 4000;
 
 export function useReads() {
+  let confirmTimer;
+
+  const setConfirm = (key) => {
+    clearTimeout(confirmTimer);
+    state.confirmReadSection = key;
+    renderSections();
+    if (key) confirmTimer = setTimeout(() => setConfirm(null), CONFIRM_MS);
+  };
+
   /** Marca na tela na hora e avisa o servidor; se o servidor recusar, desfaz. */
   async function mark(ids, { keep = false } = {}) {
     const fresh = ids.filter((id) => !state.readIds.has(id));
@@ -38,7 +49,10 @@ export function useReads() {
 
     toggle: (id) => (state.readIds.has(id) ? unmark(id) : mark([id])),
 
+    /** Primeiro clique pede confirmação; o segundo (em até 4 s) marca a seção. */
     async section(key) {
+      if (state.confirmReadSection !== key) return setConfirm(key);
+      setConfirm(null);
       const list = sectionLists(state).find((s) => s.key === key)?.list || [];
       const ids = list.map((i) => i.id).filter((id) => !state.readIds.has(id));
       const count = await mark(ids);
