@@ -10,7 +10,8 @@ const fromAddress = () => parseRoute(location.hash, savedSubs((key) => prefs.get
 
 /** Endereço vazio, antigo ou desconhecido vira o canônico, sem criar entrada no histórico. */
 function canonicalize(route) {
-  const hash = routeHash(route);
+  const query = location.hash.match(/\?.*$/)?.[0] ?? ''; // o ?doc=&p= do leitor passa intacto
+  const hash = routeHash(route) + query;
   if (location.hash !== hash) history.replaceState(null, '', hash);
 }
 

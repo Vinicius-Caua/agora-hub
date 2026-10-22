@@ -486,3 +486,58 @@ body.has-player .toasts { bottom: 90px; }
   .topbar .wrap, .actions { column-gap: 6px; }
   :root { --topbar-h: 104px; } /* a data quebra em duas linhas */
 }
+
+/* BIBLIOTECA (Feira de Estudos) */
+.bib .panel { margin-top: 16px; }
+.bib-busca-body, .bib-body { display: grid; gap: 12px; padding: 14px; }
+.bib-fontes-body { padding: 0; }
+.bib-input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 12px; width: 100%; box-sizing: border-box; }
+.bib-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.bib-hint { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.bib-erro { margin: 0; color: var(--live); font-size: 13.5px; }
+.bib-sub { margin: 4px 0 0; font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.bib-group { margin-top: 6px; }
+.bib-group-head { margin: 0 0 4px; font: 700 15px var(--serif); display: flex; gap: 8px; align-items: baseline; }
+.bib-count, .bib-tag { font: 500 12px var(--mono); color: var(--muted); font-style: normal; }
+.bib-tag { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.bib-hits, .bib-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.bib-hit { padding: 8px 0; border-top: 1px solid var(--line); }
+.bib-hit-title a { font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
+.bib-snippet { margin: 3px 0 0; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.bib-snippet mark, .bib-doc mark { background: var(--mark); color: inherit; border-radius: 2px; }
+.bib-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; padding: 0 0 64px; align-items: start; }
+.bib-side { min-width: 0; }
+.bib-docset, .bib-guardado { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.bib-docset em { color: var(--muted); font-style: normal; font-size: 12.5px; }
+.bib-actions { display: flex; gap: 6px; flex: none; }
+.bib-status { font: 600 11.5px var(--sans); padding: 2px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.bib-status.ready { color: var(--t-verde); }
+.bib-status.error { color: var(--live); }
+.bib-status.downloading, .bib-status.indexing { color: var(--t-ambar); }
+.bib-docset progress { display: block; width: 140px; height: 6px; margin-top: 6px; }
+.bib-nota { margin: 3px 0; color: var(--ink-2); font-size: 13.5px; }
+.bib-quando { font-size: 12px; color: var(--muted); }
+.bib-guardado a { font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
+.bib-table { overflow-x: auto; }
+.bib-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bib-table th, .bib-table td { text-align: left; padding: 7px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+.bib-table th { font: 700 11.5px var(--sans); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-top: 0; }
+.bib-table tr.err td:nth-child(3) { color: var(--live); }
+.bib-path { margin-right: auto; color: var(--muted); font: 500 12px var(--mono); overflow-wrap: anywhere; }
+.bib-leitor .panel-head .btn { margin-left: auto; }
+.bib-leitor .panel-head .uid { margin-left: 0; }
+.bib-doc { padding: 6px 20px 22px; max-width: 900px; overflow-wrap: anywhere; line-height: 1.6; font-size: 15px; }
+.bib-doc h1, .bib-doc h2, .bib-doc h3, .bib-doc h4 { font-family: var(--serif); line-height: 1.25; margin: 1.3em 0 0.5em; }
+.bib-doc h1 { font-size: 26px; margin-top: 0.6em; }
+.bib-doc h2 { font-size: 21px; }
+.bib-doc h3 { font-size: 17px; }
+.bib-doc a { color: var(--focus); text-underline-offset: 3px; }
+.bib-doc code { font: 13px var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+.bib-doc pre { font: 13px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+.bib-doc pre code { background: none; border: 0; padding: 0; }
+.bib-doc table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
+.bib-doc th, .bib-doc td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+.bib-doc th { background: var(--surface-2); }
+.bib-doc blockquote { margin: 1em 0; padding: 2px 14px; border-left: 3px solid var(--line-strong); color: var(--ink-2); }
+.bib-doc img { max-width: 100%; height: auto; }
+@media (max-width: 980px) { .bib-grid { grid-template-columns: minmax(0, 1fr); } }

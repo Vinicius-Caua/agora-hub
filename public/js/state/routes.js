@@ -30,10 +30,13 @@ function readRoute(feira, [sub], saved) {
  * saved: último subgrupo de cada feira ({ noticias: 'global' }, ver savedSubs).
  */
 export function parseRoute(hash, saved = {}, feiras = FEIRAS) {
-  const [id, ...rest] = String(hash ?? '').replace(/^#\/?/, '').split('/');
+  const [id, ...rest] = String(hash ?? '').replace(/\?.*$/, '').replace(/^#\/?/, '').split('/'); // ?query é do leitor da Biblioteca, não da rota
   const feira = feiras.find((f) => f.id === id) ?? feiras[0];
   return readRoute(feira, feira.id === id ? rest : [], saved);
 }
+
+/** Parâmetros depois do `?` do hash (#/estudos/biblioteca?doc=php&p=x). */
+export const hashQuery = (hash) => new URLSearchParams(String(hash ?? '').split('?').slice(1).join('?'));
 
 /** Subgrupo de partida de cada feira com subgrupos: o salvo, senão o primeiro. */
 export const initialSubs = (saved = {}, feiras = FEIRAS) =>

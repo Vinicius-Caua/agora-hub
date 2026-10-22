@@ -6,6 +6,13 @@ async function request(path, opts = {}) {
   return data;
 }
 
+async function text(path) {
+  const res = await fetch(path);
+  if (res.ok) return res.text();
+  const data = await res.json().catch(() => ({}));
+  throw new Error(data.error || `Erro ${res.status}`);
+}
+
 const post = (path) => request(path, { method: 'POST' });
 
 export const api = {
@@ -26,5 +33,12 @@ export const api = {
   licaoStatus: (id) => request(`/api/estudos/licao/${id}`),
   guardar: (id, body) => request(`/api/estudos/guardados/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   desguardar: (id) => request(`/api/estudos/guardados/${id}`, { method: 'DELETE' }),
+  guardados: () => request('/api/estudos/guardados'),
+  bibliotecaDocs: () => request('/api/biblioteca/docs'),
+  bibliotecaInstalar: (slug) => post(`/api/biblioteca/docs/${encodeURIComponent(slug)}`),
+  bibliotecaRemover: (slug) => request(`/api/biblioteca/docs/${encodeURIComponent(slug)}`, { method: 'DELETE' }),
+  bibliotecaBusca: (q, tipos) => request(`/api/biblioteca/busca?q=${encodeURIComponent(q)}${tipos ? `&tipos=${tipos}` : ''}`),
+  /** HTML da página, já sanitizado pelo servidor. */
+  bibliotecaPagina: (slug, path) => text(`/api/biblioteca/docs/${encodeURIComponent(slug)}/pagina?path=${encodeURIComponent(path)}`),
   setFavorite: (id, on) => request(`/api/favorites/${id}`, { method: on ? 'PUT' : 'DELETE' }),
 };

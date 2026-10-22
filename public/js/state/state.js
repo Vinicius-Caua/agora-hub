@@ -49,4 +49,15 @@ export const state = {
     guardados: new Map(), // id -> { item, nota, projeto, savedAt } (Usar no trampo)
     trampo: new Set(), // ids com o formulário de "Usar no trampo" aberto
   },
+  /** Biblioteca (Estudos): carregada pelo hooks/useLibrary.js ao abrir o subgrupo. */
+  biblioteca: {
+    q: '',
+    tipos: ['docs', 'radar', 'licoes', 'noticias'], // filtros da busca
+    resultados: null, // null = sem busca
+    buscando: false,
+    docs: null, // { catalogo, instalados, erro? }
+    filtro: '', // filtro do catálogo
+    reader: null, // { doc, p, html } | { doc, p, loading } | { doc, p, error }
+    guardados: null,
+  },
 };

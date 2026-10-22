@@ -10,7 +10,7 @@ import { SourceRow, sourcesHealth } from '../../public/js/components/SourcesPane
 import { Sidebar } from '../../public/js/components/Sidebar.js';
 import { StudiesHot, StudyCard, itemLangOf } from '../../public/js/components/StudiesHot.js';
 import { FEIRAS, savedSubs, sidebarCounts } from '../../public/js/state/feiras.js';
-import { TABS, currentRoute, initialSubs, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
+import { TABS, currentRoute, hashQuery, initialSubs, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
 import { markText, matchesQuery } from '../../public/js/lib/search.js';
 import { splitSentences } from '../../public/js/player/sentences.js';
 import { nativeRate, playerRate } from '../../public/js/player/speed.js';
@@ -439,5 +439,15 @@ describe('lateral', () => {
       assert.match(html, /também em: <a href="https:\/\/Blog D\.dev\/irmao1"[^>]*>Blog D<\/a>, <a href="https:\/\/Blog E\.dev\/irmao2"[^>]*>Blog E<\/a>/);
       assert.equal(html.match(/também em/g).length, 1);
     });
+  });
+});
+
+describe('rotas com query (Biblioteca)', () => {
+  test('ignora ?query ao ler a rota e a devolve por hashQuery', () => {
+    assert.deepEqual(parseRoute('#/estudos/biblioteca?doc=php&p=function.strlen'), { feira: 'estudos', sub: 'biblioteca' });
+    assert.deepEqual(parseRoute('#/estudos/radar?x=1'), { feira: 'estudos', sub: 'radar' });
+    assert.deepEqual(parseRoute('#/estudos?doc=a'), { feira: 'estudos', sub: 'radar' });
+    assert.equal(hashQuery('#/estudos/biblioteca?doc=php&p=function.strlen').get('p'), 'function.strlen');
+    assert.equal(hashQuery('#/estudos/biblioteca').get('doc'), null);
   });
 });

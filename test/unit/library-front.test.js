@@ -1,0 +1,77 @@
+/** Componentes puros da Biblioteca (rodam no Node, sem navegador). */
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DocReader, DocsCatalog, DocsInstalled, Fontes, Guardados, Library, SearchResults, libraryHref } from '../../public/js/components/Library.js';
+import { FEIRAS } from '../../public/js/state/feiras.js';
+
+const base = () => ({ q: '', tipos: ['docs', 'radar', 'licoes', 'noticias'], resultados: null, buscando: false, docs: null, filtro: '', reader: null, guardados: null });
+
+describe('Biblioteca: componentes', () => {
+  test('o registro tem o subgrupo biblioteca e a view troca por sub', () => {
+    const estudos = FEIRAS.find((f) => f.id === 'estudos');
+    assert.ok(estudos.subgrupos.some((s) => s.id === 'biblioteca'));
+    const html = estudos.view({ sub: 'biblioteca', estudos: { items: [], meta: { fontes: [] } }, biblioteca: base() });
+    for (const uid of ['EST-BIB', 'EST-BIB-BUSCA', 'EST-BIB-DOCS', 'EST-BIB-GUARD', 'EST-BIB-FONTES']) assert.ok(html.includes(uid), uid);
+    assert.ok(estudos.view({ sub: 'radar', estudos: { items: [], meta: { fontes: [] } } }).includes('EST-RADAR'));
+  });
+
+  test('busca vazia mostra dica; resultados agrupam por tipo com contagem e escapam o título', () => {
+    assert.match(SearchResults(base()), /Digite/);
+    const resultados = [
+      { kind: 'docs', ref: 'rotas#a', titulo: '<b>Rotas</b>', trecho: 'use <mark>eager</mark>', docset: 'mini' },
+      { kind: 'radar', ref: 'abc', titulo: 'Chips', trecho: 'x' },
+      { kind: 'radar', ref: 'def', titulo: 'Drones', trecho: 'y' },
+    ];
+    const html = SearchResults({ ...base(), q: 'eager', resultados });
+    assert.match(html, /Documentação[^<]*<[^>]*>1/);
+    assert.match(html, /Radar[^<]*<[^>]*>2/);
+    assert.ok(html.includes('&lt;b&gt;Rotas&lt;/b&gt;'));
+    assert.ok(html.includes('<mark>eager</mark>'));
+    assert.ok(html.includes('href="#/estudos/biblioteca?doc=mini&amp;p=rotas%23a"'));
+    assert.match(SearchResults({ ...base(), q: 'zzz', resultados: [] }), /Nada encontrado/);
+  });
+
+  test('libraryHref codifica o caminho', () => {
+    assert.equal(libraryHref('php', 'function.strlen'), '#/estudos/biblioteca?doc=php&p=function.strlen');
+    assert.equal(libraryHref('a~b', 'x y#z'), '#/estudos/biblioteca?doc=a~b&p=x%20y%23z');
+  });
+
+  test('leitor: vazio fica escondido; página entra como HTML; erro e carregando', () => {
+    assert.match(DocReader(base()), /hidden/);
+    const ok = DocReader({ ...base(), reader: { doc: 'mini', p: 'rotas', html: '<h1>Rotas</h1>' } });
+    assert.ok(ok.includes('EST-BIB-LEITOR') && ok.includes('<h1>Rotas</h1>'));
+    assert.match(DocReader({ ...base(), reader: { doc: 'mini', p: 'x', error: 'Página <não> encontrada' } }), /bib-erro[^>]*>[^<]*Página &lt;não&gt;/);
+    assert.match(DocReader({ ...base(), reader: { doc: 'mini', p: 'x', loading: true } }), /Carregando/);
+  });
+
+  test('docs: instalados com status e catálogo com Baixar só para o que falta, filtrado', () => {
+    const docs = {
+      catalogo: [
+        { name: 'Mini', slug: 'mini', release: '1.0' },
+        { name: 'Laravel', slug: 'laravel~5.6', version: '5.6' },
+        { name: 'PHP', slug: 'php' },
+      ],
+      instalados: [{ slug: 'mini', status: 'indexing' }, { slug: 'php', status: 'error', error: 'falhou' }],
+    };
+    const inst = DocsInstalled({ ...base(), docs });
+    assert.match(inst, /Mini[\s\S]*Indexando/);
+    assert.match(inst, /falhou/);
+    assert.ok(inst.includes('data-act="bib-remove"'));
+    const cat = DocsCatalog({ ...base(), docs });
+    assert.ok(cat.includes('data-slug="laravel~5.6"'));
+    assert.ok(!cat.includes('data-act="bib-install" data-slug="mini"'));
+    assert.ok(!DocsCatalog({ ...base(), docs, filtro: 'zzz' }).includes('data-slug='));
+    assert.match(DocsCatalog({ ...base(), docs: null }), /Carregando/);
+  });
+
+  test('guardados e fontes', () => {
+    const g = [{ item: { id: 'a', title: '<i>T</i>', url: 'https://x.dev/a' }, nota: 'nota', projeto: 'Loja', savedAt: '2026-10-22T10:00:00Z' }];
+    const html = Guardados({ ...base(), guardados: g });
+    assert.ok(html.includes('&lt;i&gt;T&lt;/i&gt;') && html.includes('Loja') && html.includes('data-id="a"'));
+    assert.match(Guardados({ ...base(), guardados: [] }), /Nada guardado/);
+    const fontes = [{ id: 'f', nome: 'Fonte', familia: 'reddit', tipo: 'rss', intervalMin: 60, status: { ok: true, count: 3, lastFetchAt: '2026-10-22T10:00:00Z' } }, { id: 'g', nome: 'Falha', familia: 'hn', intervalMin: 30, status: { ok: false, error: 'HTTP 500' } }];
+    const f = Fontes({ meta: { fontes } });
+    assert.ok(f.includes('3 itens') && f.includes('HTTP 500') && f.includes('reddit') && f.includes('60 min'));
+    assert.equal((f.match(/<tr/g) || []).length, 3);
+  });
+});

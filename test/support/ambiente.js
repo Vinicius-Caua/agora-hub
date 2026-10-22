@@ -160,7 +160,7 @@ const DEVDOCS_MINI = {
   },
   db: {
     intro: '<h1>Introdução ao Mini</h1><p>O Mini é um framework pequeno.</p><script>alert(1)</script><a href="rotas#basicas" onclick="x()">rotas</a>',
-    rotas: '<h1>Rotas</h1><p>Defina rotas com middleware e controladores.</p><style>p{}</style><a href="https://example.com/x">fora</a>',
+    rotas: '<h1>Rotas</h1><p>Defina rotas com middleware e controladores. Use eager loading para evitar consultas repetidas.</p><style>p{}</style><a href="https://example.com/x">fora</a>',
     seguranca: '<h1>Segurança</h1><p>Use gate e policy.</p><a href="javascript:alert(1)">mal</a><img src="x" onerror="y()">',
   },
 };

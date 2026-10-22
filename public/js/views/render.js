@@ -1,5 +1,6 @@
 /* Desenha a interface a partir do estado. Só lê o estado; quem muda são os hooks. */
 import { Card } from '../components/Card.js';
+import { PARTS } from '../components/Library.js';
 import { Dateline } from '../components/Dateline.js';
 import { ListenButton, listenLabel } from '../components/ListenButton.js';
 import { LiveItem, liveSubtitle } from '../components/LiveList.js';
@@ -162,7 +163,7 @@ function drawView(feira, el, force = false) {
   const sub = state.subs[feira.id];
   if (!feira.view || (!force && el.dataset.sub === String(sub))) return;
   el.dataset.sub = String(sub);
-  el.innerHTML = feira.view({ sub, estudos: estudosProps() });
+  el.innerHTML = feira.view({ sub, estudos: estudosProps(), biblioteca: state.biblioteca });
 }
 
 /** Estado de Estudos para as views, com o idioma da seção (preferência) ligado. */
@@ -173,7 +174,14 @@ export function renderEstudos() {
   const feira = FEIRAS.find((f) => f.id === 'estudos');
   const el = feiraEl(feira);
   if (el.hidden) return void delete el.dataset.sub;
+  if (el.dataset.sub === 'biblioteca') return renderBiblioteca(['bib-fontes']); // só as fontes dependem do feed: a busca não perde o foco
   drawView(feira, el, true);
+}
+
+/** Redesenha partes da Biblioteca (ids `bib-*`, ver PARTS) sem mexer no resto, para a busca manter o foco. */
+export function renderBiblioteca(ids) {
+  const props = { ...state.biblioteca, estudos: estudosProps() };
+  for (const id of ids) document.getElementById(id)?.replaceWith(toElement(PARTS[id](props)));
 }
 
 /** Redesenha só o card de um item de estudo, mantendo o ID visível que ele tinha. */
