@@ -110,6 +110,8 @@ const newsroom = createNewsroom({
 // Store, fontes e coleta próprios: estudos e notícias nunca se misturam. Tags e filtros são os mesmos.
 // Radar: cada fonte tem o seu ritmo (study-scheduler.js); tipos rss, stackexchange e cisa-kev.
 
+// Claude é opcional: falha em segundo plano só vai para o log, nunca derruba o app.
+const logBackground = (err) => console.log(`[estudos] tarefa do Claude falhou: ${err?.message || err}`);
 const estudosDir = path.join(config.dataDir, 'estudos');
 fs.mkdirSync(estudosDir, { recursive: true });
 const estudosRepo = createNewsRepository(estudosDir);
@@ -137,7 +139,7 @@ const studies = createStudies({
   retentionDays: config.estudosRetentionDays,
   onCollected: (fresh) => {
     indexContent.radar(fresh);
-    curator.run(); // sem await: o Claude resume os melhores itens sem resumo em segundo plano
+    curator.run().catch(logBackground); // sem await: o Claude resume os melhores itens sem resumo em segundo plano
   },
   translator,
   translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias
@@ -156,7 +158,7 @@ const radar = createStudyScheduler({
   statusOf: (id) => estudosRepo.sourceStatus(id),
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
-const curator = createStudyCurator({ items: studies.ranked, repo: estudosRepo, ia });
+const curator = createStudyCurator({ items: studies.ranked, repo: estudosRepo, ia, enabled: config.iaCuradoria });
 const discovery = createSourceDiscovery({ ia, readSource: (f) => studyReaders.read(f.url, f), catalog: readEstudosSources, dir: estudosDir });
 // A lição recebe até 3 trechos da documentação local (Biblioteca) para citar as versões do Vinicius.
 const docExcerpts = createDocExcerpts({ search: library.search });
@@ -202,9 +204,9 @@ app.listen(config.port, () => {
   setTimeout(() => newsroom.refresh('início'), 1000);
   setTimeout(() => radar.runNow(), 3000); // só as fontes devidas: o ritmo sobrevive ao reinício
   radar.start();
-  setTimeout(() => curator.run(), 8000); // o que já estava guardado sem resumo
-  setTimeout(() => discovery.runIfDue(), 60000); // semanal: confere ao subir e de hora em hora
-  setInterval(() => discovery.runIfDue(), 3600000);
+  setTimeout(() => curator.run().catch(logBackground), 8000); // o que já estava guardado sem resumo
+  setTimeout(() => discovery.runIfDue().catch(logBackground), 60000); // semanal: confere ao subir e de hora em hora
+  setInterval(() => discovery.runIfDue().catch(logBackground), 3600000);
   lessonQueue.start(); // retoma o que a fila tinha ao reiniciar
   setTimeout(() => {
     indexContent.noticias(news.all());

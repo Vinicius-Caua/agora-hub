@@ -1,4 +1,6 @@
 /** Cliente do container `ia` (Claude Code em modo -p). Sem URL, as lições ficam desligadas. */
+const CURATE_TIMEOUT_MS = 90000; // a curadoria é barata (sem ferramentas): não espera os 300 s da lição
+
 export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
   const enabled = Boolean(url);
 
@@ -13,12 +15,12 @@ export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
   }
 
   /** POST no container; erro dele vira Error com a mensagem dele. */
-  async function post(route, request) {
+  async function post(route, request, ms = timeoutMs) {
     const res = await fetch(`${url}${route}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(ms),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `IA respondeu ${res.status}`);
@@ -29,7 +31,7 @@ export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
     enabled,
     status,
     lesson: (request) => post('/licao', request),
-    curate: (itens) => post('/curar', { itens }),
+    curate: (itens) => post('/curar', { itens }, CURATE_TIMEOUT_MS),
     discover: (request) => post('/descobrir-fontes', request),
   };
 }

@@ -29,6 +29,7 @@ export const config = {
   cotacoesUrl: serviceUrl(env.COTACOES_URL, 'https://query1.finance.yahoo.com'),
   cotacoesCacheMin: num(env.COTACOES_CACHE_MIN, 2),
   // Claude (container `ia`) para as lições da Feira de Estudos (deixe vazio para desligar)
+  iaCuradoria: env.IA_CURADORIA === undefined || !['', '0'].includes(env.IA_CURADORIA.trim()), // desliga só a curadoria automática
   iaUrl: serviceUrl(env.IA_URL, 'http://ia:5000'),
   // Feira de Estudos: fontes próprias e dias guardados (o intervalo é de cada fonte, no catálogo)
   estudosFontesFile: env.ESTUDOS_FONTES_FILE || path.join(ROOT, 'config', 'estudos-fontes.json'),

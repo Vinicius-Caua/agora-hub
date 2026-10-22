@@ -66,6 +66,8 @@ export function mergeNewsItem(existing, fresh) {
     delete merged.titlePt;
     delete merged.resumo3; // curadoria do Claude (resumo3, notaIa) sobrevive à coleta, menos se o título mudou
     delete merged.notaIa;
+    delete merged.curadoriaTentadaEm;
+    delete merged.curadoriaTentativas;
   }
   return merged;
 }

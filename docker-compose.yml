@@ -19,6 +19,7 @@ services:
       COTACOES_URL: ${COTACOES_URL-https://query1.finance.yahoo.com}
       COTACOES_CACHE_MIN: ${COTACOES_CACHE_MIN:-2}
       IA_URL: ${IA_URL-http://ia:5000}
+      IA_CURADORIA: ${IA_CURADORIA-1}
     volumes:
       - feira-data:/app/data # notícias, matérias salvas e favoritos
       - ./config:/app/config:ro # fontes, tags, filtros e cotações editáveis sem rebuild

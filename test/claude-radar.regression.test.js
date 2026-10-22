@@ -47,6 +47,19 @@ describe('curador', () => {
   }
 });
 
+describe('chave IA_CURADORIA', () => {
+  for (const valor of ['0', '']) {
+    test(`IA_CURADORIA=${JSON.stringify(valor)} desliga só a curadoria automática; lições e fontes seguem`, comPainel({ env: { IA_CURADORIA: valor } }, async (p) => {
+      const { items } = await comItens(p);
+      await new Promise((r) => setTimeout(r, 1000));
+      assert.equal(p.ext.ia.curar.length, 0);
+      assert.ok(items.every((i) => !i.resumo3));
+      assert.equal((await p.api('/api/estudos/fontes-sugeridas/buscar', { method: 'POST' })).status, 200);
+      assert.equal((await p.api(`/api/estudos/licao/${items[0].id}`, { method: 'POST' })).status, 202);
+    }));
+  }
+});
+
 describe('fontes sugeridas', () => {
   const buscar = (p) => p.api('/api/estudos/fontes-sugeridas/buscar', { method: 'POST' });
 

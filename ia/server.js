@@ -94,6 +94,10 @@ const CURAR_SCHEMA = {
   },
 };
 
+// Mesmos conjuntos de src/application/source-discovery.js (o app valida de novo: Claude é remoto)
+const TEMAS = ['php', 'arquitetura', 'ia', 'azure', 'seguranca', 'web', 'dados', 'devops', 'carreira', 'geral'];
+const FAMILIAS = ['azure', 'comunidade', 'docs-oficiais', 'engenharia', 'ferramentas', 'gov-seguranca', 'ia', 'padroes-pesquisa', 'pt-br', 'video'];
+
 const DESCOBRIR_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -104,8 +108,15 @@ const DESCOBRIR_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['nome', 'url', 'tema', 'familia', 'motivo'],
-        properties: { nome: str, url: str, tema: str, familia: str, motivo: str },
+        required: ['nome', 'url', 'tema', 'familia', 'idioma', 'motivo'],
+        properties: {
+          nome: str,
+          url: str,
+          tema: { type: 'string', enum: TEMAS },
+          familia: { type: 'string', enum: FAMILIAS },
+          idioma: { type: 'string', enum: ['pt', 'en'] },
+          motivo: str,
+        },
       },
     },
   },
@@ -118,7 +129,7 @@ Use só o título e o resumo recebidos, sem inventar fatos. Devolva todos os ids
 const DESCOBRIDOR = `Você ajuda o Vinicius (PHP 7.1 legado, Laravel 5.6, arquitetura de software) a achar boas fontes de leitura para o Radar dele.
 Use WebSearch e confira com WebFetch. Proponha de 3 a 6 fontes com feed RSS/Atom (ou feed de canal do YouTube) público e gratuito, ativo e em temas do pedido.
 Nada de fonte só para assinantes (paywall) nem de pirataria. Não repita nenhuma URL da lista "existentes". "url" é o endereço do próprio feed.
-"familia" é uma destas: engenharia, comunidade, oficial, gov-seguranca, video, newsletter. "motivo" em português, uma frase. Responda só com o JSON do esquema.`;
+"tema" e "familia" só podem ser valores do esquema; "idioma" é o idioma do feed (pt ou en). "motivo" em português, uma frase. Responda só com o JSON do esquema.`;
 
 const lessonPrompt = ({ titulo, link, resumo, fonte, tema, trechosDoc }) => {
   const docs = Array.isArray(trechosDoc) ? trechosDoc.slice(0, 3) : [];
@@ -201,7 +212,7 @@ function parseLesson(stdout) {
 }
 
 /** Uma chamada do claude -p com saída estruturada. `tools` vazio = sem ferramentas (mais barato). */
-async function ask({ prompt, system, schema, model, tools, maxTurns, what }) {
+async function ask({ prompt, system, schema, model, tools, maxTurns, what, timeoutMs = TIMEOUT_MS }) {
   const args = [
     '-p', prompt,
     '--output-format', 'json',
@@ -214,7 +225,7 @@ async function ask({ prompt, system, schema, model, tools, maxTurns, what }) {
     '--append-system-prompt', system,
     '--json-schema', JSON.stringify(schema),
   ];
-  const { code, out, err } = await run(args, TIMEOUT_MS);
+  const { code, out, err } = await run(args, timeoutMs);
   try {
     return parseLesson(out);
   } catch (e) {
@@ -224,7 +235,7 @@ async function ask({ prompt, system, schema, model, tools, maxTurns, what }) {
 }
 
 const lesson = (body) => ask({ prompt: lessonPrompt(body), system: MENTOR, schema: SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 12, what: 'uma lição' });
-const curate = (itens) => ask({ prompt: curarPrompt(itens), system: CURADOR, schema: CURAR_SCHEMA, model: 'haiku', tools: '', maxTurns: 3, what: 'uma curadoria' });
+const curate = (itens) => ask({ prompt: curarPrompt(itens), system: CURADOR, schema: CURAR_SCHEMA, model: 'haiku', tools: '', maxTurns: 3, what: 'uma curadoria', timeoutMs: 80000 });
 const discover = (body) => ask({ prompt: descobrirPrompt(body), system: DESCOBRIDOR, schema: DESCOBRIR_SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 15, what: 'uma lista de fontes' });
 
 /* --------------------------------- HTTP ---------------------------------- */

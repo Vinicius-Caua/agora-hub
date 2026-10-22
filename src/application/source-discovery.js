@@ -4,6 +4,10 @@ import { hashId, normalizeLink } from '../domain/link.js';
 
 const WEEK = 7 * 24 * 3600000;
 const MAX_SUGGESTED = 30;
+/** Conjuntos do catálogo (config/estudos-fontes.json): o que o Claude inventar fora deles cai no padrão. */
+export const TEMAS = ['php', 'arquitetura', 'ia', 'azure', 'seguranca', 'web', 'dados', 'devops', 'carreira', 'geral'];
+export const FAMILIAS = ['azure', 'comunidade', 'docs-oficiais', 'engenharia', 'ferramentas', 'gov-seguranca', 'ia', 'padroes-pesquisa', 'pt-br', 'video'];
+const oneOf = (v, set, fallback) => (set.includes(v) ? v : fallback);
 const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const isHttp = (u) => /^https?:\/\//i.test(u || '');
 
@@ -48,7 +52,7 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, now = Date
       return null; // não é um feed legível: descartado em silêncio
     }
     known.add(normalizeLink(url));
-    return { id: `ia-${hashId(url)}`, nome, url, tema: clip(raw.tema, 40) || 'geral', familia: clip(raw.familia, 40) || 'engenharia', motivo: clip(raw.motivo, 300), sugeridaEm: new Date(now()).toISOString() };
+    return { id: `ia-${hashId(url)}`, nome, url, tema: oneOf(raw.tema, TEMAS, 'geral'), familia: oneOf(raw.familia, FAMILIAS, 'engenharia'), idioma: oneOf(raw.idioma, ['pt', 'en'], 'en'), motivo: clip(raw.motivo, 300), sugeridaEm: new Date(now()).toISOString() };
   }
 
   async function work() {
@@ -81,10 +85,10 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, now = Date
 
   /** Para o relógio: busca só se a última tentativa foi há mais de 7 dias. */
   async function runIfDue() {
-    if (!ia.enabled) return false;
-    const last = Date.parse(load().ultimaBusca || '');
-    if (Number.isFinite(last) && now() - last < WEEK) return false;
     try {
+      if (!ia.enabled) return false;
+      const last = Date.parse(load().ultimaBusca || '');
+      if (Number.isFinite(last) && now() - last < WEEK) return false;
       await discover();
     } catch (err) {
       log(`[estudos] descoberta de fontes falhou: ${err.message}`);
@@ -97,7 +101,7 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, now = Date
     const s = data.sugeridas.find((x) => x.id === id);
     if (!s) return null;
     const extras = readJson(extrasFile, { fontes: [] });
-    const fonte = { id: s.id, nome: s.nome, familia: s.familia, tema: s.tema, tipo: 'rss', url: s.url, idioma: 'en', origem: 'claude' };
+    const fonte = { id: s.id, nome: s.nome, familia: s.familia, tema: s.tema, tipo: 'rss', url: s.url, idioma: s.idioma || 'en', origem: 'claude' };
     fs.writeFileSync(extrasFile, JSON.stringify({ ...extras, fontes: [...(extras.fontes || []).filter((f) => f.id !== s.id), fonte] }, null, 2));
     data.sugeridas = data.sugeridas.filter((x) => x.id !== id);
     save(data);

@@ -193,7 +193,7 @@ const curadoriaFalsa = (req) => ({
 /** Feeds propostos pelo `ia` falso: um legível, um repetido do catálogo, um 404 e uma página que não é feed. */
 const fontesFalsas = (base) => ({
   fontes: [
-    { nome: 'Blog Hexagonal', url: `${base}/rss/sugerida`, tema: 'arquitetura', familia: 'engenharia', motivo: 'Ports and adapters com exemplos em PHP.' },
+    { nome: 'Blog Hexagonal', url: `${base}/rss/sugerida`, tema: 'arquitetura', familia: 'engenharia', idioma: 'en', motivo: 'Ports and adapters com exemplos em PHP.' },
     { nome: 'Repetido', url: `${base}/rss/global`, tema: 'arquitetura', familia: 'engenharia', motivo: 'já existe' },
     { nome: 'Feed morto', url: `${base}/rss/nao-existe`, tema: 'php', familia: 'comunidade', motivo: 'quebrado' },
     { nome: 'Não é feed', url: `${base}/artigo/folha`, tema: 'php', familia: 'comunidade', motivo: 'página comum' },

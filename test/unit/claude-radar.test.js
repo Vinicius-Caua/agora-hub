@@ -85,6 +85,65 @@ describe('createStudyCurator', () => {
     assert.equal(repo.get('a').resumo3, undefined);
   });
 
+  describe('poupar a cota', () => {
+    const HOUR = 3600000;
+    const mk = (curate, opts = {}) => {
+      const items = [entry('a', 2), entry('b', 1)];
+      const repo = memoryRepo(items);
+      const clock = { t: Date.parse('2026-10-22T10:00:00Z') };
+      const calls = [];
+      // items() reflete o que o repo guardou, como o feed real (que espalha o item guardado)
+      const curator = createStudyCurator({ items: () => items.map((i) => ({ ...i, ...repo.get(i.id) })), repo, ia: { enabled: true, curate: async (b) => (calls.push(b.map((x) => x.id)), curate(b)) }, now: () => clock.t, log: quiet, ...opts });
+      return { repo, clock, calls, curator };
+    };
+    const so = (ids) => ({ itens: ids.map((id) => ({ id, resumo3: 'r', nota0a10: 5 })) });
+
+    test('id omitido não é tentado de novo em 24 h, e no máximo 2 tentativas', async () => {
+      const { clock, calls, curator } = mk((b) => so(b.filter((x) => x.id === 'a').map((x) => x.id)));
+      await curator.run();
+      assert.deepEqual(calls, [['a', 'b']]);
+      await curator.run();
+      clock.t += 23 * HOUR;
+      await curator.run();
+      assert.equal(calls.length, 1, 'b foi tentado há menos de 24 h');
+      clock.t += 2 * HOUR;
+      await curator.run();
+      assert.deepEqual(calls[1], ['b'], 'segunda tentativa após 24 h');
+      clock.t += 25 * HOUR;
+      await curator.run();
+      assert.equal(calls.length, 2, 'duas tentativas e acabou');
+    });
+
+    test('lote que falha liga 1 h de cooldown global (erro ou 0 entradas válidas)', async () => {
+      for (const falha of [() => { throw new Error('fora'); }, () => ({ itens: [] })]) {
+        const { clock, calls, curator } = mk(falha, { retryMs: 0 });
+        await curator.run();
+        await curator.run();
+        assert.equal(calls.length, 1, 'em cooldown');
+        clock.t += HOUR + 1000;
+        await curator.run();
+        assert.equal(calls.length, 2, 'passou 1 h');
+      }
+    });
+
+    test('chave desligada: não chama o Claude', async () => {
+      const { calls, curator } = mk(() => so(['a']), { enabled: false });
+      assert.equal(await curator.run(), 0);
+      assert.equal(calls.length, 0);
+    });
+
+    test('items() que lança não rejeita', async () => {
+      const curator = createStudyCurator({ items: () => { throw new Error('feed quebrado'); }, repo: memoryRepo([]), ia: { enabled: true, curate: async () => ({}) }, log: quiet });
+      assert.equal(await curator.run(), 0);
+    });
+
+    test('a tentativa vai para o item guardado e a coleta a mantém, menos com título novo', () => {
+      const old = { id: 'a', title: 'T', firstSeenAt: 'x', curadoriaTentativas: 1, curadoriaTentadaEm: 'y' };
+      assert.equal(mergeNewsItem(old, { id: 'a', title: 'T' }).curadoriaTentativas, 1);
+      assert.equal(mergeNewsItem(old, { id: 'a', title: 'U' }).curadoriaTentativas, undefined);
+    });
+  });
+
   test('IA desligada não chama nada; execuções simultâneas viram uma', async () => {
     const off = createStudyCurator({ items: () => [entry('a', 1)], repo: memoryRepo([]), ia: { enabled: false, curate: async () => assert.fail('não chama') }, log: quiet });
     assert.equal(await off.run(), 0);
@@ -153,6 +212,22 @@ describe('createSourceDiscovery', () => {
     await disc.discover();
     assert.ok(calls[1].existentes.includes('https://bom2.example/feed'));
     assert.deepEqual(disc.list().sugeridas, [], 'recusada não volta');
+  });
+
+  test('familia e tema inventados caem em engenharia e geral; idioma inválido vira en', async () => {
+    const { disc } = setup(() => ({ fontes: [sug('https://bom.example/feed', { tema: 'astrologia', familia: 'newsletter', idioma: 'klingon' })] }));
+    await disc.discover();
+    const [s] = disc.list().sugeridas;
+    assert.deepEqual([s.tema, s.familia, s.idioma], ['geral', 'engenharia', 'en']);
+    const { disc: d2 } = setup(() => ({ fontes: [sug('https://bom.example/feed', { tema: 'azure', familia: 'docs-oficiais', idioma: 'pt' })] }));
+    await d2.discover();
+    assert.deepEqual([d2.list().sugeridas[0].tema, d2.list().sugeridas[0].familia, d2.list().sugeridas[0].idioma], ['azure', 'docs-oficiais', 'pt']);
+    assert.equal(d2.approve(d2.list().sugeridas[0].id).idioma, 'pt');
+  });
+
+  test('runIfDue não rejeita nem se o disco falhar', async () => {
+    const disc = createSourceDiscovery({ ia: { enabled: true, discover: async () => ({ fontes: [] }) }, readSource: async () => [{}], catalog: () => { throw new Error('catálogo'); }, dir: tmp(), log: quiet });
+    assert.equal(await disc.runIfDue(), true);
   });
 
   test('semanal: só busca quando passou de 7 dias desde a última tentativa', async () => {
