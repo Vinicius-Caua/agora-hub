@@ -393,6 +393,13 @@ body.has-player .toasts { bottom: 90px; }
 .est-card .card-title a { color: inherit; text-decoration: none; }
 .est-card .card-title a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .est-card .card-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.btn.is-on { background: var(--surface-2); border-color: var(--ink-2); color: var(--ink); }
+.btn.is-on svg { fill: currentColor; }
+.est-trampo-form { display: grid; gap: 8px; margin: 10px 0 2px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.est-trampo-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.est-trampo-form textarea, .est-trampo-form input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.est-trampo-nota { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: 10px 0 2px; padding: 8px 12px; border-left: 3px solid var(--c, var(--ink-2)); background: var(--surface-2); font-size: 14px; }
+.est-queue { margin: 4px 0 8px; font-weight: 600; }
 .est-disabled { display: inline-flex; cursor: help; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 .est-aside .src-list { max-height: none; }

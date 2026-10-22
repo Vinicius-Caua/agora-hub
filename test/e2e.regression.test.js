@@ -445,6 +445,64 @@ describe('interface', { skip }, () => {
     }
   });
 
+  test('Radar: "Usar no trampo" guarda com nota e projeto, e "Estudar isto" mostra a posição na fila', async () => {
+    const q = await startPainel({ estudos: true, ia: true });
+    const ctx = await browser.createBrowserContext();
+    try {
+      await waitFor(
+        async () => {
+          const { body } = await q.api('/api/estudos/feed');
+          return body.meta.fontes.every((f) => f.status) && !body.meta.fetching && body.items.length;
+        },
+        { what: 'a coleta de estudos' },
+      );
+      const page = await ctx.newPage();
+      page.setDefaultTimeout(8000);
+      await page.setViewport(DESKTOP);
+      await page.goto(`${q.url}/#/estudos/radar`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#feira-estudos .est-card');
+      const cards = () => page.$$eval('#feira-estudos .est-card', (c) => c.map((e) => e.dataset.id));
+      const [id1, id2] = await cards();
+
+      // Usar no trampo
+      await page.click(`#est-${id1} [data-act="est-trampo"]`);
+      await page.type(`#est-${id1} textarea[name="nota"]`, 'aplicar no checkout');
+      await page.type(`#est-${id1} input[name="projeto"]`, 'Loja');
+      await page.click(`#est-${id1} [data-act="est-trampo-save"]`);
+      await page.waitForSelector(`#est-${id1} .est-trampo-nota`);
+      assert.match(await text(page, `#est-${id1} .est-trampo-nota`), /aplicar no checkout/);
+      assert.match(await text(page, `#est-${id1} .est-trampo-nota`), /Loja/);
+      assert.equal(await page.$eval(`#est-${id1} [data-act="est-trampo"]`, (b) => b.getAttribute('aria-pressed')), 'true');
+      const guardados = (await q.api('/api/estudos/guardados')).body;
+      assert.equal(guardados.length, 1);
+      assert.equal(guardados[0].item.id, id1);
+      await page.click(`#est-${id1} [data-act="est-trampo-remove"]`);
+      await page.waitForSelector(`#est-${id1} .est-trampo-nota`, { hidden: true });
+      assert.deepEqual((await q.api('/api/estudos/guardados')).body, []);
+
+      // Cancelar não guarda
+      await page.click(`#est-${id1} [data-act="est-trampo"]`);
+      await page.click(`#est-${id1} [data-act="est-trampo-cancel"]`);
+      await page.waitForSelector(`#est-${id1} .est-trampo-form`, { hidden: true });
+
+      // Fila: ia lenta
+      q.ext.ia.hold();
+      await page.click(`#est-${id1} [data-act="est-study"]`);
+      await page.waitForSelector(`#est-${id1} .est-queue`);
+      assert.match(await text(page, `#est-${id1} .est-queue`), /Gerando/);
+      await page.click(`#est-${id2} [data-act="est-study"]`);
+      await page.waitForSelector(`#est-${id2} .est-queue`);
+      assert.match(await text(page, `#est-${id2} .est-queue`), /Na fila.*posição 1/);
+      q.ext.ia.release();
+      await page.waitForSelector(`#est-${id2} .les-title`, { timeout: 20000 });
+      assert.match(await text(page, `#est-${id2} .les-title`), /^Lição:/);
+      await page.waitForSelector(`#est-${id1} .les-title`);
+    } finally {
+      await ctx.close();
+      await q.stop();
+    }
+  });
+
   test('Feira de Estudos: Radar e esconde o que é das notícias', async () => {
     const page = await abrir();
     try {

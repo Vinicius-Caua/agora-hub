@@ -62,11 +62,30 @@ function StudyButton({ ia, open }) {
   return `<button class="btn small ${open ? '' : 'primary'}" data-act="est-study" aria-expanded="${open}">${open ? `${ICON.up}Fechar lição` : `${ICON.read}Estudar isto`}</button>`;
 }
 
+/** "Usar no trampo": botão (marcado quando guardado), formulário inline e a nota guardada. */
+function TrampoButton(guardado) {
+  return `<button class="btn small ghost ${guardado ? 'is-on' : ''}" data-act="est-trampo" aria-pressed="${Boolean(guardado)}" title="Guardar com uma nota para aplicar no trabalho">${ICON.star}${guardado ? 'Guardado' : 'Usar no trampo'}</button>`;
+}
+
+function TrampoForm(guardado) {
+  return `<div class="est-trampo-form">
+    <label>Nota <textarea name="nota" rows="2" maxlength="1000" placeholder="Onde e como aplicar isto no trabalho?">${esc(guardado?.nota || '')}</textarea></label>
+    <label>Projeto (opcional) <input name="projeto" type="text" maxlength="100" value="${esc(guardado?.projeto || '')}"></label>
+    <div class="les-row"><button class="btn small primary" data-act="est-trampo-save">Salvar</button><button class="btn small ghost" data-act="est-trampo-cancel">Cancelar</button></div>
+  </div>`;
+}
+
+function TrampoNota(guardado) {
+  return `<div class="est-trampo-nota"><span><strong>No trampo${guardado.projeto ? ` · ${esc(guardado.projeto)}` : ''}:</strong> ${esc(guardado.nota)}</span><button class="btn small ghost" data-act="est-trampo-remove">Remover</button></div>`;
+}
+
+const Trampo = ({ guardado, formOpen }) => (formOpen ? TrampoForm(guardado) : guardado ? TrampoNota(guardado) : '');
+
 /**
  * Card de um item de estudo (mesmo visual do card de notícia).
  * props: item, uid, ia ({ pronto, motivo }), open, lesson (HTML do leitor), fetching, also (os outros itens da mesma história)
  */
-export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt', also = [] }) {
+export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt', also = [], guardado, formOpen = false }) {
   const summary = displaySummary(item, lang);
   const foreign = isForeign(item);
   const badge = { foreign, translated: foreign && lang === 'pt' && Boolean(item.titlePt), pending: foreign && lang === 'pt' && !item.titlePt, tag: langTag(item), act: 'est-card-lang' };
@@ -83,9 +102,11 @@ export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt', 
     </div>
     <div class="card-actions">
       ${StudyButton({ ia, open })}
+      ${TrampoButton(guardado)}
       <a class="btn small ghost" href="${esc(item.link)}" target="_blank" rel="noopener">${ICON.ext}Abrir no site</a>
       <button class="btn small ghost ${fetching ? 'is-busy' : ''}" data-act="est-refresh" title="Buscar de novo todas as fontes de estudo">${ICON.refresh}Atualizar</button>
     </div>
+    ${Trampo({ guardado, formOpen })}
     ${when(open, lesson)}
   </article>`;
 }
@@ -218,7 +239,7 @@ export function studyCardHtml(estudos, item, uid, now = Date.now(), also = group
   const view = estudos.views.get(item.id) || { hints: 0, solution: false, answers: {} };
   const seconds = entry?.started ? Math.round((now - entry.started) / 1000) : 0;
   const lesson = open ? Lesson({ uid, entry, view, seconds }) : '';
-  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: itemLangOf(estudos, item), also });
+  return StudyCard({ item, uid, ia: estudos.ia, open, lesson, fetching: busy(estudos), lang: itemLangOf(estudos, item), also, guardado: estudos.guardados?.get(item.id), formOpen: Boolean(estudos.trampo?.has(item.id)) });
 }
 
 /**

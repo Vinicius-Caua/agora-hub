@@ -328,3 +328,82 @@ describe('sem serviços opcionais', () => {
     }
   });
 });
+
+describe('Radar: lições em fila e Usar no trampo', () => {
+  const feed = (q) =>
+    waitFor(
+      async () => {
+        const { body } = await q.api('/api/estudos/feed');
+        return body.meta.fontes.every((f) => f.status) && !body.meta.fetching && body;
+      },
+      { what: 'a coleta de estudos' },
+    );
+
+  test('POST licao enfileira (202 com posição), dedupe por item e por história, e o resultado vai para o cache', async () => {
+    const q = await startPainel({ estudos: true, ia: true });
+    try {
+      const { items } = await feed(q);
+      const drones = items.filter((i) => /drones/i.test(i.title));
+      const chips = items.find((i) => /chipmakers/i.test(i.title));
+      const kev = items.find((i) => i.sourceId === 'teste-cisa-kev');
+      q.ext.ia.hold();
+      const post = (id) => q.api(`/api/estudos/licao/${id}`, { method: 'POST' });
+      const a = await post(chips.id);
+      assert.equal(a.status, 202);
+      assert.deepEqual(a.body, { status: 'running', posicao: 0 });
+      const b = await post(kev.id);
+      assert.deepEqual(b.body, { status: 'queued', posicao: 1 });
+      assert.deepEqual((await post(kev.id)).body, { status: 'queued', posicao: 1 }, 'clique duplo');
+      assert.deepEqual((await post(drones[0].id)).body, { status: 'queued', posicao: 2 });
+      assert.deepEqual((await post(drones[1].id)).body, { status: 'queued', posicao: 2 }, 'mesma história, outra fonte');
+      const st = await q.api(`/api/estudos/licao/${kev.id}`);
+      assert.equal(st.status, 200);
+      assert.deepEqual(st.body, { status: 'queued', posicao: 1 });
+      assert.equal((await q.api('/api/estudos/licao/inexistente', { method: 'POST' })).status, 404);
+      q.ext.ia.release();
+      const lesson = await waitFor(async () => (await q.api(`/api/estudos/licao/${chips.id}`)).body.licao && true, { what: 'a lição pronta' });
+      assert.ok(lesson);
+      const again = await post(chips.id);
+      assert.equal(again.status, 200, 'do cache');
+      assert.equal(again.body.licao.titulo.startsWith('Lição:'), true);
+      assert.equal(q.ext.ia.calls.filter((c) => c.link === chips.link).length, 1);
+    } finally {
+      await q.stop();
+    }
+  });
+
+  test('guardados: PUT guarda com nota, GET lista, DELETE remove, nota vazia é 400, item desconhecido 404', async () => {
+    const q = await startPainel({ estudos: true });
+    try {
+      const { items } = await feed(q);
+      const id = items[0].id;
+      const put = (i, body) => q.api(`/api/estudos/guardados/${i}`, { method: 'PUT', body: JSON.stringify(body) });
+      assert.equal((await put(id, { nota: '  ' })).status, 400);
+      assert.equal((await put('nao-existe', { nota: 'x' })).status, 404);
+      const ok = await put(id, { nota: 'aplicar na API de pedidos', projeto: 'Pedidos' });
+      assert.equal(ok.status, 200);
+      assert.equal(ok.body.nota, 'aplicar na API de pedidos');
+      const list = await q.api('/api/estudos/guardados');
+      assert.equal(list.body.length, 1);
+      assert.equal(list.body[0].item.id, id);
+      assert.equal(list.body[0].projeto, 'Pedidos');
+      assert.equal((await q.api(`/api/estudos/guardados/${id}`, { method: 'DELETE' })).status, 204);
+      assert.deepEqual((await q.api('/api/estudos/guardados')).body, []);
+      assert.equal((await q.api(`/api/estudos/guardados/${id}`, { method: 'DELETE' })).status, 404);
+    } finally {
+      await q.stop();
+    }
+  });
+
+  test('o feed marca os guardados (campo guardado) para o card mostrar o estado', async () => {
+    const q = await startPainel({ estudos: true });
+    try {
+      const { items } = await feed(q);
+      await q.api(`/api/estudos/guardados/${items[0].id}`, { method: 'PUT', body: JSON.stringify({ nota: 'n' }) });
+      const { body } = await q.api('/api/estudos/feed');
+      assert.deepEqual(body.guardados.map((g) => g.item.id), [items[0].id]);
+    } finally {
+      await q.stop();
+    }
+  });
+});

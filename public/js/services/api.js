@@ -23,5 +23,8 @@ export const api = {
   estudosRefresh: () => post('/api/estudos/refresh'),
   estudosIa: () => request('/api/estudos/ia'),
   licao: (id) => post(`/api/estudos/licao/${id}`),
+  licaoStatus: (id) => request(`/api/estudos/licao/${id}`),
+  guardar: (id, body) => request(`/api/estudos/guardados/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  desguardar: (id) => request(`/api/estudos/guardados/${id}`, { method: 'DELETE' }),
   setFavorite: (id, on) => request(`/api/favorites/${id}`, { method: on ? 'PUT' : 'DELETE' }),
 };

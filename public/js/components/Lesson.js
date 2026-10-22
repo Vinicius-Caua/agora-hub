@@ -1,3 +1,4 @@
+import { plural } from '../core/format.js';
 import { esc, join, when } from '../core/html.js';
 
 /* ------------------------------ markdown simples ------------------------------ */
@@ -58,8 +59,16 @@ const Head = (uid, extra = '') => `<div class="reader-head">${extra}<span class=
 
 const Part = (title, body) => `<section class="les-part"><h4>${title}</h4>${body}</section>`;
 
-function Loading(uid, seconds) {
-  return `<div class="reader lesson">${Head(uid, `Gerando a lição… <span class="est-elapsed">${seconds} s</span>`)}
+/** Posição na fila: 0 = sendo gerada agora; N = N lições na frente (ver application/lesson-queue.js). */
+const queued = (entry) => entry?.status === 'queued' && entry.posicao > 0;
+
+function Loading(uid, seconds, entry) {
+  const queue = queued(entry)
+    ? `<p class="est-queue" role="status">Na fila, posição ${entry.posicao}: ${plural(entry.posicao, 'lição', 'lições')} na sua frente. Ela começa sozinha quando chegar a vez.</p>`
+    : entry?.status
+      ? '<p class="est-queue" role="status">Gerando agora.</p>'
+      : '';
+  return `<div class="reader lesson">${Head(uid, queued(entry) ? 'Na fila…' : `Gerando a lição… <span class="est-elapsed">${seconds} s</span>`)}${queue}
     <div class="notice">O Claude está lendo a fonte e montando a lição, pode levar 1–2 min. Pode continuar navegando: a lição fica salva e não é gerada de novo.</div>
     <div class="skeleton"></div><div class="skeleton" style="width:92%"></div><div class="skeleton" style="width:80%"></div></div>`;
 }
@@ -123,7 +132,7 @@ const Sources = (fontes = []) =>
  * props: uid, entry ({ loading, started } | { error } | { licao, segundos, geradaEm }), view ({ hints, solution, answers }), seconds (desde o início)
  */
 export function Lesson({ uid, entry, view, seconds = 0 }) {
-  if (!entry || entry.loading) return Loading(uid, seconds);
+  if (!entry || entry.loading) return Loading(uid, seconds, entry);
   if (entry.error) return Failure(uid, entry.error);
   const l = entry.licao;
   return join(

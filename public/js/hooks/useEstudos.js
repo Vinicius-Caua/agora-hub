@@ -39,6 +39,7 @@ export function useEstudos() {
     const [data] = await Promise.all([api.estudos(), loadIa()]);
     est.items = data.items;
     est.meta = data.meta;
+    est.guardados = new Map((data.guardados || []).map((g) => [g.item.id, g]));
     est.error = null;
   }
 
@@ -128,16 +129,50 @@ export function useEstudos() {
     if (!pending.length) ticker = clearInterval(ticker);
   }
 
+  /** Lições na fila: consulta o servidor de 5 em 5 s até cada uma ficar pronta ou falhar. Um laço por vez. */
+  let lessonPolling = null;
+  const queuedIds = () => [...est.lessons].filter(([, l]) => l.queued).map(([id]) => id);
+
+  async function pollQueued(id) {
+    const before = est.lessons.get(id);
+    try {
+      const data = await api.licaoStatus(id);
+      if (data.licao) est.lessons.set(id, data);
+      else if (data.status === 'failed') est.lessons.set(id, { error: data.error || 'A geração da lição falhou.' });
+      else est.lessons.set(id, { ...before, status: data.status, posicao: data.posicao });
+    } catch (e) {
+      if (e.message === 'Lição ainda não gerada') est.lessons.set(id, { error: 'A lição saiu da fila. Tente de novo.' });
+      return; // servidor ocupado ou reiniciando: tenta de novo no próximo ciclo
+    }
+    const after = est.lessons.get(id);
+    if (after.posicao !== before.posicao || after.status !== before.status || !after.queued) rerenderStudyCard(id);
+  }
+
+  async function lessonLoop() {
+    while (queuedIds().length) {
+      await wait(POLL_MS);
+      await Promise.all(queuedIds().map(pollQueued));
+    }
+  }
+
+  function watchQueue() {
+    lessonPolling ||= lessonLoop()
+      .catch(() => {})
+      .finally(() => (lessonPolling = null));
+  }
+
   async function generate(id) {
     est.lessons.set(id, { loading: true, started: Date.now() });
     ticker ||= setInterval(tick, TICK_MS);
     rerenderStudyCard(id);
     try {
-      est.lessons.set(id, await api.licao(id));
+      const data = await api.licao(id);
+      est.lessons.set(id, data.licao ? data : { loading: true, queued: true, started: Date.now(), status: data.status, posicao: data.posicao });
     } catch (e) {
       est.lessons.set(id, { error: e.message });
     }
     rerenderStudyCard(id);
+    if (queuedIds().length) watchQueue();
   }
 
   function study(id) {
@@ -172,6 +207,38 @@ export function useEstudos() {
     rerenderStudyCard(id);
   }
 
+  /** "Usar no trampo": abre/fecha o formulário, guarda a nota e remove. */
+  function toggleTrampo(id) {
+    est.trampo.has(id) ? est.trampo.delete(id) : est.trampo.add(id);
+    rerenderStudyCard(id);
+  }
+
+  async function saveTrampo(btn) {
+    const id = cardId(btn);
+    const form = btn.closest('.est-trampo-form');
+    const nota = form.querySelector('[name="nota"]').value;
+    const projeto = form.querySelector('[name="projeto"]').value;
+    if (!nota.trim()) return toast('Escreva uma nota curta: onde isto serve no trabalho?');
+    try {
+      est.guardados.set(id, await api.guardar(id, { nota, projeto }));
+      est.trampo.delete(id);
+    } catch (e) {
+      toast(`Não foi possível guardar: ${e.message}`);
+    }
+    rerenderStudyCard(id);
+  }
+
+  async function removeTrampo(btn) {
+    const id = cardId(btn);
+    try {
+      await api.desguardar(id);
+      est.guardados.delete(id);
+    } catch (e) {
+      toast(`Não foi possível remover: ${e.message}`);
+    }
+    rerenderStudyCard(id);
+  }
+
   function bind() {
     onAction($('.hub'), {
       'est-refresh': refresh,
@@ -188,6 +255,10 @@ export function useEstudos() {
       },
       'est-card-lang': (btn) => toggleCardLang(cardId(btn)),
       'est-study': (btn) => study(cardId(btn)),
+      'est-trampo': (btn) => toggleTrampo(cardId(btn)),
+      'est-trampo-cancel': (btn) => toggleTrampo(cardId(btn)),
+      'est-trampo-save': saveTrampo,
+      'est-trampo-remove': removeTrampo,
       'est-study-retry': (btn) => generate(cardId(btn)),
       'est-hint': (btn) => changeView(cardId(btn), (v) => v.hints++),
       'est-solution': (btn) => changeView(cardId(btn), (v) => (v.solution = !v.solution)),

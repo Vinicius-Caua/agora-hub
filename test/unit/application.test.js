@@ -10,6 +10,8 @@ import { createReads } from '../../src/application/reads.js';
 import { createTranslateArticle } from '../../src/application/translate-article.js';
 import { createTranslateHeadlines } from '../../src/application/translate-headlines.js';
 import { createConfigFiles } from '../../src/infrastructure/config/config-files.js';
+import { createLessonQueue } from '../../src/application/lesson-queue.js';
+import { createSavedItems } from '../../src/application/saved-items.js';
 import { createStudies } from '../../src/application/studies.js';
 import { createStudyScheduler } from '../../src/application/study-scheduler.js';
 import { createCisaKevReader } from '../../src/infrastructure/feeds/cisa-kev-reader.js';
@@ -496,5 +498,136 @@ describe('perfil.json inválido', () => {
     const feed = studies.feed().items;
     assert.deepEqual(feed.map((i) => i.id), ['b', 'a']);
     assert.ok(feed.every((i) => i.score === 0 && i.grupoId));
+  });
+});
+
+/** Repositório de fila em memória, no formato do arquivo (fila.json). */
+const memoryFila = (jobs = []) => ({ jobs, save() {}, flush() {} });
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((a, b) => ((resolve = a), (reject = b)));
+  return { promise, resolve, reject };
+};
+
+describe('fila de lições', () => {
+  function setup({ jobs, groups = {} } = {}) {
+    const gates = new Map();
+    const order = [];
+    const generate = (id) => {
+      order.push(id);
+      gates.set(id, deferred());
+      return gates.get(id).promise;
+    };
+    const repo = memoryFila(jobs);
+    const queue = createLessonQueue({ repo, generate, now, groupOf: (id) => groups[id] || id, log: () => {} });
+    return { queue, repo, gates, order };
+  }
+
+  test('uma geração por vez, em ordem de chegada, com a posição de cada uma', async () => {
+    const { queue, gates, order } = setup();
+    assert.deepEqual(queue.enqueue('a'), { status: 'running', posicao: 0 });
+    assert.deepEqual(queue.enqueue('b'), { status: 'queued', posicao: 1 });
+    assert.deepEqual(queue.enqueue('c'), { status: 'queued', posicao: 2 });
+    await tick();
+    assert.deepEqual(order, ['a'], 'só a primeira roda');
+    gates.get('a').resolve({ id: 'a' });
+    await tick();
+    assert.deepEqual(order, ['a', 'b']);
+    assert.deepEqual(queue.status('b'), { status: 'running', posicao: 0 });
+    assert.deepEqual(queue.status('c'), { status: 'queued', posicao: 1 });
+    assert.equal(queue.status('a'), null, 'pronta: sai da fila (a lição está no cache)');
+  });
+
+  test('clique duplo entra uma vez só', async () => {
+    const { queue, order } = setup();
+    queue.enqueue('a');
+    queue.enqueue('b');
+    assert.deepEqual(queue.enqueue('b'), { status: 'queued', posicao: 1 });
+    assert.deepEqual(queue.enqueue('a'), { status: 'running', posicao: 0 });
+    await tick();
+    assert.equal(order.length, 1);
+  });
+
+  test('a mesma história vinda de duas fontes (mesmo grupoId) entra uma vez só', async () => {
+    const { queue } = setup({ groups: { x1: 'g', x2: 'g' } });
+    queue.enqueue('outra');
+    queue.enqueue('x1');
+    assert.deepEqual(queue.enqueue('x2'), { status: 'queued', posicao: 1 }, 'devolve o lugar do x1');
+    assert.deepEqual(queue.status('x2'), { status: 'queued', posicao: 1 });
+  });
+
+  test('um job que ficou running no reinício volta para a fila e é refeito, na frente', async () => {
+    const jobs = [
+      { id: 'a', grupoId: 'a', status: 'running' },
+      { id: 'b', grupoId: 'b', status: 'queued' },
+    ];
+    const { queue, order, gates } = setup({ jobs });
+    assert.equal(queue.status('a').status, 'running', 'antes do start nada muda');
+    queue.start();
+    await tick();
+    assert.deepEqual(order, ['a']);
+    gates.get('a').resolve({ id: 'a' });
+    await tick();
+    assert.deepEqual(order, ['a', 'b']);
+  });
+
+  test('erro marca o job como failed, guarda a mensagem e não trava o próximo', async () => {
+    const { queue, gates, order } = setup();
+    queue.enqueue('a');
+    queue.enqueue('b');
+    await tick();
+    gates.get('a').reject(new Error('IA fora do ar'));
+    await tick();
+    assert.deepEqual(queue.status('a'), { status: 'failed', posicao: null, error: 'IA fora do ar' });
+    assert.deepEqual(order, ['a', 'b'], 'o próximo rodou');
+    assert.equal(queue.status('b').status, 'running');
+  });
+
+  test('pedir de novo uma lição que falhou volta ao fim da fila', async () => {
+    const { queue, gates } = setup();
+    queue.enqueue('a');
+    queue.enqueue('b');
+    await tick();
+    gates.get('a').reject(new Error('x'));
+    await tick();
+    assert.deepEqual(queue.enqueue('a'), { status: 'queued', posicao: 1 });
+  });
+});
+
+describe('guardados (Usar no trampo)', () => {
+  const item = { id: 'i1', title: 'Título', link: 'https://x/1', source: 'Blog', area: 'php', grupoId: 'i1' };
+  function setup(found = { i1: item }) {
+    const repo = { items: {}, save() {}, flush() {} };
+    const finder = { current: found };
+    const saved = createSavedItems({ repo, items: (id) => finder.current[id] || null, now });
+    return { saved, finder };
+  }
+
+  test('guarda uma cópia completa com nota e projeto, lista e remove', () => {
+    const { saved } = setup();
+    const entry = saved.save('i1', { nota: '  usar no checkout  ', projeto: ' Loja ' });
+    assert.equal(entry.nota, 'usar no checkout');
+    assert.equal(entry.projeto, 'Loja');
+    assert.equal(entry.item.title, 'Título');
+    assert.equal(saved.list().length, 1);
+    assert.equal(saved.remove('i1'), true);
+    assert.deepEqual(saved.list(), []);
+    assert.equal(saved.remove('i1'), false);
+  });
+
+  test('item desconhecido ou nota vazia não guarda', () => {
+    const { saved } = setup();
+    assert.equal(saved.save('nao-existe', { nota: 'x' }), null);
+    assert.throws(() => saved.save('i1', { nota: '   ' }), /nota/i);
+  });
+
+  test('o guardado sobrevive à limpeza (o item some do feed) e a nota pode ser editada', () => {
+    const { saved, finder } = setup();
+    saved.save('i1', { nota: 'primeira' });
+    finder.current = {}; // retenção apagou o item
+    assert.equal(saved.list()[0].item.title, 'Título');
+    assert.equal(saved.save('i1', { nota: 'segunda', projeto: 'P' }).nota, 'segunda');
+    assert.equal(saved.list().length, 1);
   });
 });

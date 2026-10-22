@@ -150,9 +150,33 @@ const readBody = (req) =>
     req.on('end', () => resolve(data ? JSON.parse(data) : {}));
   });
 
+/** Lição mínima no formato do container `ia`. */
+const licaoFalsa = (req) => ({
+  titulo: `Lição: ${req.titulo}`,
+  nivel: 'iniciante',
+  conceito: 'Conceito de teste.',
+  porQueImporta: 'Importa nos testes.',
+  passos: ['Passo um'],
+  quiz: [],
+  fontes: [],
+});
+
+/**
+ * Container `ia` falso, lento e controlável: com `hold()` cada geração espera o `release()`.
+ * Sem `hold()`, responde na hora. `calls` guarda os pedidos de lição recebidos.
+ */
+function fakeIa() {
+  const ia = { calls: [], gate: null, release: () => {} };
+  ia.hold = () => {
+    ia.gate = new Promise((resolve) => (ia.release = () => ((ia.gate = null), resolve())));
+  };
+  return ia;
+}
+
 /** Sobe o "mundo externo" falso. Guarda as chamadas recebidas para os testes conferirem. */
 async function startExternal() {
   const calls = { translate: [], falar: [], stackexchange: [] };
+  const ia = fakeIa();
   let base = '';
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -191,6 +215,13 @@ async function startExternal() {
     }
     if (url.pathname === '/se/quebrada') return send(200, 'text/html', '<html><body>Access denied</body></html>');
     if (url.pathname === '/cisa/kev.json') return send(200, 'application/json', JSON.stringify(cisaKev()));
+    if (url.pathname === '/ia/status') return send(200, 'application/json', JSON.stringify({ pronto: true }));
+    if (url.pathname === '/ia/licao' && req.method === 'POST') {
+      const body = await readBody(req);
+      ia.calls.push(body);
+      await ia.gate;
+      return send(200, 'application/json', JSON.stringify(licaoFalsa(body)));
+    }
     if (url.pathname === '/voz/vozes') return send(200, 'application/json', JSON.stringify(VOZES));
     if (url.pathname === '/voz/falar' && req.method === 'POST') {
       calls.falar.push(await readBody(req));
@@ -201,7 +232,7 @@ async function startExternal() {
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
-  return { server, base, calls };
+  return { server, base, calls, ia };
 }
 
 function writeFontes(dir, base) {
@@ -277,7 +308,7 @@ export async function waitFor(check, { timeout = 20000, every = 150, what = 'con
 
 /**
  * Sobe tudo e espera a primeira coleta e as traduções terminarem.
- * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }); `options.estudos` liga fontes de estudo falsas.
+ * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }); `options.estudos` liga fontes de estudo falsas; `options.ia` liga o `ia` falso.
  */
 export async function startPainel(options = {}) {
   const ext = await startExternal();
@@ -297,7 +328,7 @@ export async function startPainel(options = {}) {
     // sem `estudos`, o arquivo não existe: a Feira de Estudos fica sem fontes
     ESTUDOS_FONTES_FILE: options.estudos ? writeEstudosFontes(dir, ext.base) : path.join(dir, 'sem-fontes-de-estudo.json'),
     PERFIL_FILE: options.estudos ? writePerfil(dir) : path.join(dir, 'sem-perfil.json'),
-    IA_URL: '', // sem o container ia nos testes
+    IA_URL: options.ia ? `${ext.base}/ia` : '', // `options.ia` liga o `ia` falso (ext.ia); sem ele, lições desligadas
     ...options.env,
   };
   fs.mkdirSync(env.DATA_DIR, { recursive: true });

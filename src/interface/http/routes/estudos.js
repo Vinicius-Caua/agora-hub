@@ -1,10 +1,10 @@
 import { Router } from 'express';
 
-/** Feira de Estudos: Radar (feed, Atualizar) e lições do Claude. */
-export function estudosRoutes({ studies, radar, studyLesson, ia }) {
+/** Feira de Estudos: Radar (feed, Atualizar), lições do Claude em fila e itens guardados (Usar no trampo). */
+export function estudosRoutes({ studies, radar, studyLesson, lessonQueue, savedItems, ia }) {
   const router = Router();
 
-  router.get('/estudos/feed', (_req, res) => res.json(studies.feed()));
+  router.get('/estudos/feed', (_req, res) => res.json({ ...studies.feed(), guardados: savedItems.list() }));
 
   // A coleta é lenta (Reddit vai devagar): dispara em segundo plano e o front acompanha pelo feed.
   // Atualizar força todas as fontes, menos o Reddit buscado há menos de 30 min (ritmo por fonte).
@@ -15,23 +15,42 @@ export function estudosRoutes({ studies, radar, studyLesson, ia }) {
 
   router.get('/estudos/ia', async (_req, res) => res.json(await ia.status()));
 
+  const cachedLesson = (id) => studyLesson.cached(id) || studyLesson.cached(studies.grupoOf(id));
+
+  // Lição pronta (do cache, também a de outro item da mesma história) ou o lugar na fila.
   router.get('/estudos/licao/:id', (req, res) => {
-    const hit = studyLesson.cached(req.params.id);
-    if (!hit) return res.status(404).json({ error: 'Lição ainda não gerada' });
-    res.json(hit);
+    const { id } = req.params;
+    const hit = cachedLesson(id);
+    if (hit) return res.json(hit);
+    const job = lessonQueue.status(id);
+    if (!job) return res.status(404).json({ error: 'Lição ainda não gerada' });
+    res.json(job);
   });
 
-  router.post('/estudos/licao/:id', async (req, res) => {
-    const hit = studyLesson.cached(req.params.id);
+  router.post('/estudos/licao/:id', (req, res) => {
+    const { id } = req.params;
+    const hit = cachedLesson(id);
     if (hit) return res.json(hit);
     if (!ia.enabled) return res.status(503).json({ error: 'IA desligada (IA_URL vazio).' });
+    if (!studies.find(id)) return res.status(404).json({ error: 'Item de estudo não encontrado' });
+    res.status(202).json(lessonQueue.enqueue(id));
+  });
+
+  router.get('/estudos/guardados', (_req, res) => res.json(savedItems.list()));
+
+  router.put('/estudos/guardados/:id', (req, res) => {
     try {
-      const lesson = await studyLesson.getOrCreate(req.params.id);
-      if (!lesson) return res.status(404).json({ error: 'Item de estudo não encontrado' });
-      res.json(lesson);
+      const entry = savedItems.save(req.params.id, req.body || {});
+      if (!entry) return res.status(404).json({ error: 'Item de estudo não encontrado' });
+      res.json(entry);
     } catch (err) {
-      res.status(502).json({ error: `Não foi possível gerar a lição (${err.message})` });
+      res.status(400).json({ error: err.message });
     }
+  });
+
+  router.delete('/estudos/guardados/:id', (req, res) => {
+    if (!savedItems.remove(req.params.id)) return res.status(404).json({ error: 'Item não está guardado' });
+    res.status(204).end();
   });
 
   return router;

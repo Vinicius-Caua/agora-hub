@@ -46,5 +46,7 @@ export const state = {
     open: new Set(), // ids com a lição aberta
     lessons: new Map(), // id -> { loading, started } | { error } | lição salva
     views: new Map(), // id -> { hints, solution, answers } (estado da lição na tela)
+    guardados: new Map(), // id -> { item, nota, projeto, savedAt } (Usar no trampo)
+    trampo: new Set(), // ids com o formulário de "Usar no trampo" aberto
   },
 };

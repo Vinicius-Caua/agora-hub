@@ -17,6 +17,8 @@ import { createReadArticle } from './application/read-article.js';
 import { createReads } from './application/reads.js';
 import { createTranslateArticle } from './application/translate-article.js';
 import { createTranslateHeadlines } from './application/translate-headlines.js';
+import { createLessonQueue } from './application/lesson-queue.js';
+import { createSavedItems } from './application/saved-items.js';
 import { createStudies } from './application/studies.js';
 import { createStudyLesson } from './application/study-lesson.js';
 import { createStudyScheduler } from './application/study-scheduler.js';
@@ -35,6 +37,8 @@ import { createYahooQuotes } from './infrastructure/quotes/yahoo-quotes.js';
 import { createPiperClient } from './infrastructure/speech/piper-client.js';
 import { createArticleRepository } from './infrastructure/storage/article-repository.js';
 import { createFavoritesRepository } from './infrastructure/storage/favorites-repository.js';
+import { createLessonQueueRepository } from './infrastructure/storage/lesson-queue-repository.js';
+import { createSavedItemsRepository } from './infrastructure/storage/saved-items-repository.js';
 import { createNewsRepository } from './infrastructure/storage/news-repository.js';
 import { createReadsRepository } from './infrastructure/storage/reads-repository.js';
 import { createLibreTranslate } from './infrastructure/translation/libretranslate-client.js';
@@ -128,6 +132,11 @@ const radar = createStudyScheduler({
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
 const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find });
+// Fila persistente (fila.json): "Estudar isto" enfileira, um worker gera uma lição por vez.
+const filaRepo = createLessonQueueRepository(estudosDir);
+const lessonQueue = createLessonQueue({ repo: filaRepo, generate: (id) => studyLesson.getOrCreate(id), groupOf: studies.grupoOf });
+const guardadosRepo = createSavedItemsRepository(estudosDir);
+const savedItems = createSavedItems({ repo: guardadosRepo, items: studies.find });
 
 const app = createHttpApp({
   publicDir: config.publicDir,
@@ -148,6 +157,8 @@ const app = createHttpApp({
   studies,
   radar,
   studyLesson,
+  lessonQueue,
+  savedItems,
   ia,
 });
 
@@ -159,6 +170,7 @@ app.listen(config.port, () => {
   setTimeout(() => newsroom.refresh('início'), 1000);
   setTimeout(() => radar.runNow(), 3000); // só as fontes devidas: o ritmo sobrevive ao reinício
   radar.start();
+  lessonQueue.start(); // retoma o que a fila tinha ao reiniciar
 });
 
 startScheduler({ newsroom, news, hub, ...config });
@@ -169,6 +181,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     favoritesRepo.flush();
     readsRepo.flush();
     estudosRepo.flush();
+    filaRepo.flush();
+    guardadosRepo.flush();
     process.exit(0);
   });
 }

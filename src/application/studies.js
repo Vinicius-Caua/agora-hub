@@ -147,5 +147,8 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     return item && { ...item, summary: cleanSummary(item.summary) };
   }
 
-  return { feed: () => ({ items: ranked(), meta: meta() }), meta, refresh, translatePending, find };
+  /** grupoId da história do item (o próprio id se ele não está mais no feed). */
+  const grupoOf = (id) => ranked().find((item) => item.id === id)?.grupoId || id;
+
+  return { feed: () => ({ items: ranked(), meta: meta() }), meta, refresh, translatePending, find, grupoOf };
 }
