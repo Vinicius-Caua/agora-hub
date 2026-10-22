@@ -25,7 +25,7 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
 - Node 22 + Express em `src/`, em camadas: `domain/` (regras puras) → `application/` (casos de uso, dependências injetadas) → `infrastructure/` (adaptadores) e `interface/` (HTTP, SSE, relógios). `server.js` só compõe.
 - Front-end em HTML/CSS/JS puro, sem build, em `public/js/`: `components/` (funções puras que devolvem HTML), `hooks/` (ações), `state/`, `views/`, `services/`, `player/`.
 - Código simples: funções pequenas, sem `if` aninhado, retorno cedo.
-- Configuração editável em `config/fontes.json`, `config/tags.json` e `config/filtros.json`. Esses arquivos são relidos a cada coleta, sem precisar reiniciar.
+- Configuração editável em `config/fontes.json`, `config/tags.json`, `config/filtros.json` e `config/cotacoes.json`. Esses arquivos são relidos a cada coleta (cotações: a cada consulta), sem precisar reiniciar.
 - Dados em JSON no volume Docker `feira-data`.
 - `npm test` roda os testes unitários e os de regressão (API contra serviços falsos e interface no Chrome headless). Rodar antes de cada commit.
 - Detalhes no README.md.
@@ -41,9 +41,9 @@ Projeto pessoal do Vinicius: painel de notícias local (PWA) rodando via `docker
   - busca que marca o termo
   - fim das duplicatas (redirecionador da Folha, mesmo veículo em duas categorias)
   - refatoração em camadas, com testes de regressão
+  - marcar como lida (automático ao abrir, por card e por seção) e "Esconder lidas" (22/10/2026)
+  - faixa COTACOES no topo via Yahoo Finance, lista em `config/cotacoes.json` (22/10/2026)
 - Observado: o NYT bloqueia a leitura da matéria (HTTP 403) e o feed `nyt-business` falha às vezes.
 - **Próximas ideias:**
   - camada opcional de IA (resumos, radar de notícias quentes agrupando a mesma história de várias fontes, filtro de relevância para o que escapar das regras)
-  - cotações no topo
-  - marcar como lida
   - notificações
