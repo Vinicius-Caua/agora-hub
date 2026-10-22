@@ -6,14 +6,18 @@ import { LiveItem, liveSubtitle } from '../components/LiveList.js';
 import { QuoteGroup, QuotesTicker } from '../components/Quotes.js';
 import { Reader } from '../components/Reader.js';
 import { Section } from '../components/Section.js';
+import { Sidebar } from '../components/Sidebar.js';
 import { SourceOptions, SourceRow, sourcesHealth } from '../components/SourcesPanel.js';
+import { StudiesWelcome } from '../components/StudiesWelcome.js';
 import { TagChips } from '../components/Tag.js';
 import { $, $$, sectionKeyOf, toElement } from '../core/dom.js';
 import { pad, timeAgo } from '../core/format.js';
 import { markText } from '../lib/search.js';
 import { highlight, listenState, ttsAvailable } from '../player/player.js';
 import { PAGE } from '../state/constants.js';
+import { FEIRAS } from '../state/feiras.js';
 import { readerLang, sectionLang } from '../state/language.js';
+import { currentRoute } from '../state/routes.js';
 import {
   cardTags,
   countByRegion,
@@ -136,11 +140,20 @@ export function renderDateline() {
   $('#btn-refresh').classList.toggle('is-busy', Boolean(state.meta.fetching));
 }
 
-export function renderTabs() {
-  for (const tab of $$('.tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === state.tab));
-  $('[data-count="nacional"]').textContent = countByRegion(state, 'nacional');
-  $('[data-count="global"]').textContent = countByRegion(state, 'global');
-  $('[data-count="favoritos"]').textContent = state.favIds.size;
+export function renderSidebar() {
+  const counts = { nacional: countByRegion(state, 'nacional'), global: countByRegion(state, 'global'), favoritos: state.favIds.size };
+  $('#lateral').innerHTML = Sidebar({ feiras: FEIRAS, route: currentRoute(state), counts });
+}
+
+/**
+ * Mostra só a feira aberta (e os botões do topo que são dela). Só troca `hidden`:
+ * o conteúdo das notícias nunca é redesenhado aqui, para não perder leitor, busca e player.
+ */
+export function renderFeira() {
+  for (const el of $$('.hub > [data-feira]')) el.hidden = el.dataset.feira !== state.feira;
+  for (const el of $$('[data-feira-only]')) el.hidden = el.dataset.feiraOnly !== state.feira;
+  const studies = $('#feira-estudos');
+  if (!studies.childElementCount) studies.innerHTML = StudiesWelcome();
 }
 
 export function renderSources() {
@@ -173,7 +186,7 @@ export function renderConnection() {
 
 export function renderAll() {
   renderDateline();
-  renderTabs();
+  renderSidebar();
   renderSections();
   renderLive();
   renderConnection();

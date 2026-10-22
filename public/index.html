@@ -24,11 +24,11 @@
       <div class="wrap">
         <div class="brand">
           <h1>Feira de Notícias <small>Mundiais</small> <span class="uid">TOPO</span></h1>
-          <div class="dateline" id="dateline">Carregando…</div>
+          <div class="dateline" id="dateline" data-feira-only="noticias">Carregando…</div>
         </div>
         <div class="actions">
-          <span class="conn" id="conn" title="Conexão em tempo real"><i></i><span>offline</span></span>
-          <button class="btn primary" id="btn-refresh" title="Buscar notícias agora em todas as fontes">
+          <span class="conn" id="conn" data-feira-only="noticias" title="Conexão em tempo real"><i></i><span>offline</span></span>
+          <button class="btn primary" id="btn-refresh" data-feira-only="noticias" title="Buscar notícias agora em todas as fontes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
             <span class="lbl">Atualizar</span>
           </button>
@@ -44,83 +44,84 @@
       </div>
     </header>
 
-    <!-- COTACOES -->
-    <div class="quotes-bar" id="quotes-bar" hidden>
-      <div class="wrap">
-        <div class="quotes" id="quotes" aria-label="Cotações"></div>
-        <span class="uid">COTACOES</span>
-      </div>
-    </div>
+    <div class="hub">
+      <!-- LATERAL -->
+      <aside class="lateral" id="lateral"></aside>
 
-    <!-- ABAS -->
-    <nav class="tabs-bar" aria-label="Regiões">
-      <div class="wrap" role="tablist" id="tabs">
-        <button class="tab" role="tab" data-tab="nacional">Nacional <span class="count" data-count="nacional"></span></button>
-        <button class="tab" role="tab" data-tab="global">Global <span class="count" data-count="global"></span></button>
-        <button class="tab" role="tab" data-tab="favoritos">Favoritos <span class="count" data-count="favoritos"></span></button>
-        <span class="uid">ABAS</span>
-      </div>
-    </nav>
-
-    <main class="wrap">
-      <!-- FILTROS -->
-      <section class="filters" aria-label="Filtros">
-        <div class="filters-head">
-          <label class="field search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <span class="sr-only">Buscar</span>
-            <input id="f-q" type="search" placeholder="Buscar por palavra, empresa, país…" autocomplete="off" />
-          </label>
-          <label class="field">
-            <span class="sr-only">Período</span>
-            <select id="f-hours">
-              <option value="12">Últimas 12h</option>
-              <option value="24" selected>Últimas 24h</option>
-              <option value="48">Últimas 48h</option>
-              <option value="72">Últimos 3 dias</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="sr-only">Fonte</span>
-            <select id="f-source"><option value="">Todas as fontes</option></select>
-          </label>
-          <button class="btn small" id="f-hide-read" aria-pressed="false" title="Esconder as notícias já lidas">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
-            Esconder lidas
-          </button>
-          <button class="btn small ghost" id="f-clear" hidden>Limpar filtros</button>
-          <span class="uid">FILTROS</span>
+      <!-- NOTICIAS -->
+      <div class="feira" id="feira-noticias" data-feira="noticias">
+        <!-- COTACOES -->
+        <div class="quotes-bar" id="quotes-bar" hidden>
+          <div class="wrap">
+            <div class="quotes" id="quotes" aria-label="Cotações"></div>
+            <span class="uid">COTACOES</span>
+          </div>
         </div>
-        <div class="chips" id="f-tags"><span class="chip-label">Tags:</span></div>
-      </section>
 
-      <div class="layout">
-        <div class="sections" id="sections"></div>
-
-        <aside class="aside">
-          <!-- AO VIVO -->
-          <section class="panel live-panel" aria-label="Ao vivo">
-            <div class="panel-head">
-              <span class="live-dot"></span>
-              <h2>Ao vivo</h2>
-              <span class="uid">LIVE</span>
+        <main class="wrap">
+          <!-- FILTROS -->
+          <section class="filters" aria-label="Filtros">
+            <div class="filters-head">
+              <label class="field search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span class="sr-only">Buscar</span>
+                <input id="f-q" type="search" placeholder="Buscar por palavra, empresa, país…" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="sr-only">Período</span>
+                <select id="f-hours">
+                  <option value="12">Últimas 12h</option>
+                  <option value="24" selected>Últimas 24h</option>
+                  <option value="48">Últimas 48h</option>
+                  <option value="72">Últimos 3 dias</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="sr-only">Fonte</span>
+                <select id="f-source"><option value="">Todas as fontes</option></select>
+              </label>
+              <button class="btn small" id="f-hide-read" aria-pressed="false" title="Esconder as notícias já lidas">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                Esconder lidas
+              </button>
+              <button class="btn small ghost" id="f-clear" hidden>Limpar filtros</button>
+              <span class="uid">FILTROS</span>
             </div>
-            <div class="live-sub" id="live-sub">Últimas notícias de todas as fontes</div>
-            <ul class="live-list" id="live-list"></ul>
+            <div class="chips" id="f-tags"><span class="chip-label">Tags:</span></div>
           </section>
 
-          <!-- FONTES -->
-          <details class="panel sources" id="sources">
-            <summary class="panel-head">
-              <h2>Fontes</h2>
-              <span class="src-health" id="src-health"></span>
-              <span class="uid">FONTES</span>
-            </summary>
-            <ul class="src-list" id="src-list"></ul>
-          </details>
-        </aside>
+          <div class="layout">
+            <div class="sections" id="sections"></div>
+
+            <aside class="aside">
+              <!-- AO VIVO -->
+              <section class="panel live-panel" aria-label="Ao vivo">
+                <div class="panel-head">
+                  <span class="live-dot"></span>
+                  <h2>Ao vivo</h2>
+                  <span class="uid">LIVE</span>
+                </div>
+                <div class="live-sub" id="live-sub">Últimas notícias de todas as fontes</div>
+                <ul class="live-list" id="live-list"></ul>
+              </section>
+
+              <!-- FONTES -->
+              <details class="panel sources" id="sources">
+                <summary class="panel-head">
+                  <h2>Fontes</h2>
+                  <span class="src-health" id="src-health"></span>
+                  <span class="uid">FONTES</span>
+                </summary>
+                <ul class="src-list" id="src-list"></ul>
+              </details>
+            </aside>
+          </div>
+        </main>
       </div>
-    </main>
+
+      <!-- ESTUDOS -->
+      <div class="feira" id="feira-estudos" data-feira="estudos" hidden></div>
+    </div>
 
     <!-- PLAYER (leitor em voz alta) -->
     <div class="player" id="player" hidden></div>

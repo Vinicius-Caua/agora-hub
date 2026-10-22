@@ -21,3 +21,6 @@ export const routeHash = ({ feira, tab }) => (feira === 'noticias' ? `#/noticias
 
 /** Rota de uma aba de Notícias. */
 export const routeForTab = (tab) => ({ feira: 'noticias', tab });
+
+/** Rota que o estado está mostrando (o inverso de aplicar uma rota). */
+export const currentRoute = ({ feira, tab }) => (feira === 'noticias' ? routeForTab(tab) : { feira });

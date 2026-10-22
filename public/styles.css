@@ -88,6 +88,9 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 15px/1.5 var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
@@ -143,7 +146,7 @@ html.pre-no-ids .uid { display: none; }
 .conn.on i { background: var(--live); box-shadow: 0 0 0 0 var(--live); animation: pulse 2s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 50%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 
-/* ---------- Abas ---------- */
+/* ---------- Hub: lateral + feira aberta ---------- */
 /* COTACOES */
 .quotes-bar { background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .quotes-bar .wrap { display: flex; align-items: center; gap: 12px; }
@@ -165,17 +168,33 @@ html.pre-no-ids .uid { display: none; }
 .quote.down .q-chg { color: var(--t-vermelho); }
 .quote.err .q-price { color: var(--muted); }
 
-.tabs-bar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-.tabs-bar .wrap { display: flex; align-items: center; gap: 4px; }
-.tab {
-  border: 0; background: none; cursor: pointer; padding: 13px 14px 11px;
-  font: 600 15px var(--sans); color: var(--muted); border-bottom: 3px solid transparent;
-  display: inline-flex; gap: 8px; align-items: center;
+.hub { flex: 1; display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
+.feira { min-width: 0; }
+
+/* LATERAL (feiras e subgrupos) */
+.lateral { align-self: stretch; background: var(--surface); border-right: 1px solid var(--line); }
+.sidebar { position: sticky; top: 0; display: grid; gap: 14px; padding: 14px 10px 24px; }
+.sidebar > .uid { justify-self: start; margin-left: 6px; }
+.side-group { display: grid; gap: 2px; }
+.side-head { display: flex; align-items: center; gap: 6px; padding: 0 6px 4px; }
+.side-title { font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-decoration: none; }
+a.side-title { padding: 4px 6px; margin-left: -6px; border-radius: 6px; }
+a.side-title:hover, a.side-title[aria-current='page'] { color: var(--ink); background: var(--surface-2); }
+.side-head .uid { margin-left: auto; padding: 2px 4px; font-size: 9.5px; }
+.side-head .badge { font: 600 9.5px var(--sans); color: var(--muted); border: 1px dashed var(--muted); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+.side-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 14px; border-radius: 6px;
+  color: var(--muted); font: 500 14px var(--sans); text-decoration: none;
 }
-.tab:hover { color: var(--ink); }
-.tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); }
-.tab .count { font: 500 12px var(--mono); color: var(--muted); }
-.tabs-bar .uid { margin-left: auto; }
+.side-item:hover { background: var(--surface-2); color: var(--ink); }
+.side-item[aria-current='page'] { background: var(--surface-2); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--ink); }
+.side-item .count { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
+
+/* ESTUDOS (boas-vindas) */
+.welcome { max-width: 620px; margin: 56px auto; padding: 28px 32px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.welcome .uid { float: right; }
+.welcome h2 { margin: 0 0 10px; font: 700 26px/1.15 var(--serif); color: var(--ink); }
+.welcome p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
 
 /* ---------- Filtros ---------- */
 .filters { padding: 16px 0 6px; display: grid; gap: 10px; }
@@ -269,7 +288,7 @@ html.pre-no-ids .uid { display: none; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* ---------- Lateral: Ao vivo + Fontes ---------- */
-.aside { position: sticky; top: 64px; display: grid; gap: 16px; max-height: calc(100vh - 80px); }
+.aside { position: sticky; top: 16px; display: grid; gap: 16px; max-height: calc(100vh - 80px); }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; }
 .panel-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
 .panel-head h2 { margin: 0; font: 700 14px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -343,6 +362,5 @@ body.has-player .toasts { bottom: 90px; }
   .thumb { width: 84px; height: 64px; }
   .card { padding: 14px; }
   .card-title { font-size: 17px; }
-  .tabs-bar .uid { display: none; }
   .btn .lbl { display: none; }
 }

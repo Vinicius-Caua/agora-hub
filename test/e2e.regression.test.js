@@ -29,16 +29,19 @@ after(async () => {
   await p?.stop();
 });
 
+const DESKTOP = { width: 1440, height: 900 };
+
 /** Abre o painel numa janela anônima e espera os cards aparecerem. */
 async function abrir({ aba } = {}) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
+  await page.setViewport(DESKTOP); // o hub (lateral + notícias + Ao vivo) é pensado para tela larga
   page.on('pageerror', (err) => (page.erros ||= []).push(err.message));
   await page.goto(p.url, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#sections .card');
   if (aba) {
-    await page.click(`.tab[data-tab="${aba}"]`);
+    await page.click(`#lateral a[href="#/noticias/${aba}"]`);
     await page.waitForSelector(`#sec-${aba === 'favoritos' ? 'favoritos' : `${aba}-tecnologia`}`);
   }
   page.fechar = () => ctx.close();
@@ -47,6 +50,9 @@ async function abrir({ aba } = {}) {
 
 const texts = (page, sel) => page.$$eval(sel, (els) => els.map((e) => e.textContent.trim()));
 const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
+const countOf = (aba) => `#lateral a[href="#/noticias/${aba}"] .count`;
+const NAC_COUNT = countOf('nacional');
+const FAV_COUNT = countOf('favoritos');
 const cardBy = (titulo) =>
   `xpath///article[contains(@class,"card")][.//h3[contains(normalize-space(.), "${titulo}")]]`;
 
@@ -54,13 +60,13 @@ describe('interface', { skip }, () => {
   test('abre na aba Nacional com as três seções, IDs visíveis e contagens', async () => {
     const page = await abrir();
     try {
-      assert.equal(await page.$eval('.tab[data-tab="nacional"]', (b) => b.getAttribute('aria-selected')), 'true');
+      assert.ok(await page.$('#lateral a[href="#/noticias/nacional"][aria-current="page"]'), 'Nacional ativa');
       assert.deepEqual(await texts(page, '.section-head .uid'), ['NAC-TEC', 'NAC-GER', 'NAC-MER']);
       assert.deepEqual(await texts(page, '.section h2'), ['Tecnologia & IA', 'Geral & Política', 'Mercado']);
       const uids = await texts(page, '#sec-nacional-geral .card-top .uid');
       assert.equal(uids[0], 'NAC-GER-01');
-      assert.ok(Number(await text(page, '[data-count="nacional"]')) >= 4);
-      assert.equal(await text(page, '[data-count="favoritos"]'), '0');
+      assert.ok(Number(await text(page, NAC_COUNT)) >= 4);
+      assert.equal(await text(page, FAV_COUNT), '0');
       assert.ok(!(await texts(page, '.card-title')).some((t) => t.includes('A Fazenda')), 'filtrada não aparece');
       assert.deepEqual(page.erros || [], []);
     } finally {
@@ -175,13 +181,13 @@ describe('interface', { skip }, () => {
     try {
       const fav = async () => (await page.waitForSelector(cardBy('Câmara aprova'))).$('[data-act="fav"]');
       await (await fav()).click();
-      await page.waitForFunction(() => document.querySelector('[data-count="favoritos"]').textContent === '1');
+      await page.waitForFunction(() => document.querySelector('#lateral a[href="#/noticias/favoritos"] .count').textContent === '1');
       assert.equal(await (await fav()).evaluate((b) => b.getAttribute('aria-pressed')), 'true');
-      await page.click('.tab[data-tab="favoritos"]');
+      await page.click('#lateral a[href="#/noticias/favoritos"]');
       await page.waitForSelector('#sec-favoritos .card');
       assert.deepEqual(await texts(page, '#sec-favoritos .card-top .uid'), ['FAV-01']);
       await page.click('#sec-favoritos [data-act="fav"]');
-      await page.waitForFunction(() => document.querySelector('[data-count="favoritos"]').textContent === '0');
+      await page.waitForFunction(() => document.querySelector('#lateral a[href="#/noticias/favoritos"] .count').textContent === '0');
       await page.waitForSelector('#sec-favoritos .empty');
     } finally {
       await page.fechar();
@@ -321,6 +327,101 @@ describe('interface', { skip }, () => {
       await page.waitForSelector('.toast button');
       assert.equal(await text(page, '.toast button'), 'Desfazer');
       assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('lateral: grupos, contagens e endereço de cada aba', async () => {
+    const page = await abrir();
+    try {
+      assert.ok(page.url().endsWith('#/noticias/nacional'), page.url());
+      const uids = await texts(page, '#lateral .uid');
+      for (const uid of ['LATERAL', 'NOTICIAS', 'ESTUDOS']) assert.ok(uids.includes(uid), uid);
+      assert.ok(Number(await text(page, NAC_COUNT)) >= 4);
+      await page.click('#lateral a[href="#/noticias/global"]');
+      await page.waitForSelector('#sec-global-tecnologia');
+      assert.ok(page.url().endsWith('#/noticias/global'), page.url());
+      assert.equal(await page.$('.tabs-bar'), null);
+      assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('voltar e avançar do navegador trocam a aba', async () => {
+    const page = await abrir({ aba: 'global' });
+    try {
+      await page.click('#lateral a[href="#/noticias/favoritos"]');
+      await page.waitForSelector('#sec-favoritos');
+      await page.goBack();
+      await page.waitForSelector('#lateral a[href="#/noticias/global"][aria-current="page"]');
+      await page.waitForSelector('#sec-global-tecnologia');
+      assert.ok(page.url().endsWith('#/noticias/global'), page.url());
+      await page.goForward();
+      await page.waitForSelector('#lateral a[href="#/noticias/favoritos"][aria-current="page"]');
+      await page.waitForSelector('#sec-favoritos');
+      assert.ok(page.url().endsWith('#/noticias/favoritos'), page.url());
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('Feira de Estudos: boas-vindas e esconde o que é das notícias', async () => {
+    const page = await abrir();
+    try {
+      await page.click('#lateral a[href="#/estudos"]');
+      await page.waitForSelector('#feira-estudos:not([hidden])');
+      const visivel = (sel) => page.$eval(sel, (e) => e.offsetParent !== null);
+      assert.equal(await visivel('#feira-estudos'), true);
+      assert.match(await text(page, '#feira-estudos'), /ESTUDOS/);
+      for (const sel of ['#feira-noticias', '#btn-refresh', '#dateline', '#conn']) assert.equal(await visivel(sel), false, sel);
+      for (const sel of ['#btn-ids', '#btn-theme']) assert.equal(await visivel(sel), true, sel);
+      assert.ok(await page.$('#lateral a[href="#/estudos"][aria-current="page"]'));
+      assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('ida e volta para Estudos preserva busca e leitor, sem recarregar', async () => {
+    const page = await abrir();
+    try {
+      await page.evaluate(() => (window.__marca = 1));
+      await page.type('#f-q', 'regulacao');
+      const card = await page.waitForSelector(cardBy('Congresso discute'));
+      await (await card.$('.card-actions [data-act="toggle"]')).click();
+      await page.waitForSelector('.reader');
+
+      await page.click('#lateral a[href="#/estudos"]');
+      await page.waitForSelector('#feira-noticias[hidden]');
+      await page.click('#lateral a[href="#/noticias/nacional"]');
+      await page.waitForSelector('#feira-noticias:not([hidden])');
+      assert.equal(await page.evaluate(() => window.__marca), 1, 'sem recarregar');
+      assert.equal(await page.$eval('#f-q', (i) => i.value), 'regulacao');
+      assert.ok(await page.$('.reader'), 'leitor continua aberto');
+
+      const id = await page.$eval('#live-list .live-item', (li) => li.dataset.id);
+      const { items } = (await p.api('/api/feed')).body;
+      const regiao = items.find((i) => i.id === id).regiao;
+      await page.click('#live-list .live-item');
+      await page.waitForFunction((r) => location.hash === `#/noticias/${r}`, {}, regiao);
+      assert.deepEqual(page.erros || [], []);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('aba salva e endereço sobrevivem ao F5', async () => {
+    const page = await abrir({ aba: 'favoritos' });
+    try {
+      assert.ok(page.url().endsWith('#/noticias/favoritos'), page.url());
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#lateral a[href="#/noticias/favoritos"][aria-current="page"]');
+      await page.waitForSelector('#sec-favoritos');
+      await page.goto(`${p.url}/#/rota-que-nao-existe`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => location.hash === '#/noticias/favoritos');
+      await page.waitForSelector('#sec-favoritos');
     } finally {
       await page.fechar();
     }

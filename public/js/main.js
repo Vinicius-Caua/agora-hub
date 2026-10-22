@@ -19,6 +19,7 @@ import { useNavigation } from './hooks/useNavigation.js';
 import { useIds, useTheme } from './hooks/usePreferences.js';
 import { useQuotes } from './hooks/useQuotes.js';
 import { useReads } from './hooks/useReads.js';
+import { useRouter } from './hooks/useRouter.js';
 import { useSectionLang } from './hooks/useSectionLang.js';
 import { initPlayer, onPlayerChange } from './player/player.js';
 import { state } from './state/state.js';
@@ -33,6 +34,8 @@ const filters = useFilters();
 const listen = useListen();
 const sectionLang = useSectionLang();
 const navigation = useNavigation({ article });
+const router = useRouter({ navigation });
+navigation.connectRouter(router);
 const live = useLive({ feed, navigation });
 const reads = useReads();
 const quotes = useQuotes();
@@ -87,10 +90,6 @@ function bindFilters() {
 function bindToolbar() {
   const ids = useIds();
   const theme = useTheme();
-  $('#tabs').addEventListener('click', (e) => {
-    const tab = e.target.closest('.tab');
-    if (tab) navigation.setTab(tab.dataset.tab);
-  });
   $('#btn-refresh').addEventListener('click', () => {
     feed.refresh();
     quotes.load();
@@ -106,6 +105,7 @@ async function init() {
   bindLiveList();
   initPlayer();
   onPlayerChange(syncListenButtons);
+  router.start();
   await feed.loadAll().catch((e) => toast(`Não foi possível carregar: ${e.message}`));
   renderAll();
   live.start();

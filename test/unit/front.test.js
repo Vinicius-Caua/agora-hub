@@ -10,7 +10,7 @@ import { SourceRow, sourcesHealth } from '../../public/js/components/SourcesPane
 import { Sidebar } from '../../public/js/components/Sidebar.js';
 import { StudiesWelcome } from '../../public/js/components/StudiesWelcome.js';
 import { FEIRAS } from '../../public/js/state/feiras.js';
-import { TABS, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
+import { TABS, currentRoute, parseRoute, routeForTab, routeHash } from '../../public/js/state/routes.js';
 import { markText, matchesQuery } from '../../public/js/lib/search.js';
 import { splitSentences } from '../../public/js/player/sentences.js';
 import { nativeRate, playerRate } from '../../public/js/player/speed.js';
@@ -247,6 +247,11 @@ describe('rotas', () => {
     assert.equal(routeHash({ feira: 'noticias', tab: 'global' }), '#/noticias/global');
     assert.equal(routeHash({ feira: 'estudos' }), '#/estudos');
     for (const tab of TABS) assert.deepEqual(parseRoute(routeHash(routeForTab(tab)), 'nacional'), { feira: 'noticias', tab });
+  });
+
+  test('currentRoute lê a rota a partir do estado', () => {
+    assert.deepEqual(currentRoute({ feira: 'noticias', tab: 'global' }), { feira: 'noticias', tab: 'global' });
+    assert.deepEqual(currentRoute({ feira: 'estudos', tab: 'global' }), { feira: 'estudos' });
   });
 });
 

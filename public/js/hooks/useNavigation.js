@@ -1,12 +1,15 @@
-/* Abas e "ir até a notícia" (clique no Ao vivo ou no aviso de novas). */
+/* Abas e "ir até a notícia" (clique no Ao vivo ou no aviso de novas). Quem troca a aba é o router. */
 import { $ } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { DEFAULT_FILTERS, PAGE } from '../state/constants.js';
+import { routeForTab } from '../state/routes.js';
 import { findItem, passFilters } from '../state/selectors.js';
 import { state } from '../state/state.js';
 import { renderAll, syncFilterInputs } from '../views/render.js';
 
 export function useNavigation({ article }) {
+  let router = null;
+
   function setTab(tab, render = true) {
     state.tab = tab;
     prefs.set('aba', tab);
@@ -30,6 +33,7 @@ export function useNavigation({ article }) {
   function goToItem(id) {
     const item = findItem(state, id);
     if (!item) return;
+    router?.go(routeForTab(item.regiao)); // vindo de outra feira ou aba, o endereço acompanha
     const key = makeVisible(item);
     setTab(item.regiao, false);
     state.expanded.add(id);
@@ -41,5 +45,8 @@ export function useNavigation({ article }) {
     article.toggle(id);
   }
 
-  return { setTab, goToItem };
+  /** O router depende da navegação e vice-versa: main.js liga os dois. */
+  const connectRouter = (r) => void (router = r);
+
+  return { setTab, goToItem, connectRouter };
 }

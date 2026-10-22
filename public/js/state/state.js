@@ -15,6 +15,7 @@ export const state = {
   hideRead: prefs.get('esconder-lidas', 'off') === 'on',
   quotes: [],
   confirmReadSection: null, // seção esperando o segundo clique de "Marcar seção como lida"
+  feira: 'noticias', // feira aberta no hub (a rota manda; ver hooks/useRouter.js)
   tab: prefs.get('aba', 'nacional'),
   filters: DEFAULT_FILTERS(),
   limits: {}, // seção -> quantos cards mostrar
