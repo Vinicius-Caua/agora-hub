@@ -7,13 +7,15 @@ const MAX_PROJETO = 100;
  * `repo.items` é um objeto id -> { item, nota, projeto, savedAt }; `items(id)` acha o item no Radar.
  */
 export function createSavedItems({ repo, items, now = Date.now }) {
+  /** Só chaves próprias: __proto__, constructor… nunca contam como guardado. */
+  const has = (id) => Object.hasOwn(repo.items, id);
   const list = () => Object.values(repo.items).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 
   /** null = item desconhecido (nem no Radar, nem já guardado). Nota vazia: Error. */
   function save(id, { nota, projeto } = {}) {
     const text = String(nota ?? '').trim().slice(0, MAX_NOTA);
     if (!text) throw new Error('A nota não pode ficar vazia');
-    const item = items(id) || repo.items[id]?.item;
+    const item = items(id) || (has(id) ? repo.items[id].item : null);
     if (!item) return null;
     const entry = { item: { ...item }, nota: text, projeto: String(projeto ?? '').trim().slice(0, MAX_PROJETO), savedAt: new Date(now()).toISOString() };
     repo.items[id] = entry;
@@ -22,7 +24,7 @@ export function createSavedItems({ repo, items, now = Date.now }) {
   }
 
   function remove(id) {
-    if (!repo.items[id]) return false;
+    if (!has(id)) return false;
     delete repo.items[id];
     repo.save();
     return true;

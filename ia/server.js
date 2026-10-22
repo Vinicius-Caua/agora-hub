@@ -160,16 +160,25 @@ function childEnv() {
   return env;
 }
 
-/** Roda o claude com args (nunca shell). Mata o filho no tempo esgotado. */
-function run(args, timeoutMs) {
+/**
+ * Roda o claude com args (nunca shell). Mata o filho no tempo esgotado ou quando `signal` aborta
+ * (o cliente desistiu: sem isso, um reinício do app faz a fila pedir a mesma lição Sonnet duas vezes).
+ */
+function run(args, timeoutMs, signal) {
   return new Promise((resolve, reject) => {
     const child = spawn(CLAUDE, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
-    const timer = setTimeout(() => {
+    const stop = (message) => {
       child.kill('SIGKILL');
-      reject(new Error(`o Claude passou de ${Math.round(timeoutMs / 1000)} s e foi interrompido`));
-    }, timeoutMs);
+      reject(new Error(message));
+    };
+    const timer = setTimeout(() => stop(`o Claude passou de ${Math.round(timeoutMs / 1000)} s e foi interrompido`), timeoutMs);
+    const onAbort = () => {
+      clearTimeout(timer);
+      stop('o cliente desistiu do pedido');
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));
     child.on('error', (e) => {
@@ -178,6 +187,7 @@ function run(args, timeoutMs) {
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       resolve({ code, out, err });
     });
   });
@@ -212,7 +222,7 @@ function parseLesson(stdout) {
 }
 
 /** Uma chamada do claude -p com saída estruturada. `tools` vazio = sem ferramentas (mais barato). */
-async function ask({ prompt, system, schema, model, tools, maxTurns, what, timeoutMs = TIMEOUT_MS }) {
+async function ask({ prompt, system, schema, model, tools, maxTurns, what, timeoutMs = TIMEOUT_MS, signal }) {
   const args = [
     '-p', prompt,
     '--output-format', 'json',
@@ -225,7 +235,7 @@ async function ask({ prompt, system, schema, model, tools, maxTurns, what, timeo
     '--append-system-prompt', system,
     '--json-schema', JSON.stringify(schema),
   ];
-  const { code, out, err } = await run(args, timeoutMs);
+  const { code, out, err } = await run(args, timeoutMs, signal);
   try {
     return parseLesson(out);
   } catch (e) {
@@ -234,25 +244,37 @@ async function ask({ prompt, system, schema, model, tools, maxTurns, what, timeo
   }
 }
 
-const lesson = (body) => ask({ prompt: lessonPrompt(body), system: MENTOR, schema: SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 12, what: 'uma lição' });
-const curate = (itens) => ask({ prompt: curarPrompt(itens), system: CURADOR, schema: CURAR_SCHEMA, model: 'haiku', tools: '', maxTurns: 3, what: 'uma curadoria', timeoutMs: 80000 });
-const discover = (body) => ask({ prompt: descobrirPrompt(body), system: DESCOBRIDOR, schema: DESCOBRIR_SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 15, what: 'uma lista de fontes' });
+const lesson = (body, signal) => ask({ prompt: lessonPrompt(body), system: MENTOR, schema: SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 12, what: 'uma lição', signal });
+const curate = (itens, signal) => ask({ prompt: curarPrompt(itens), system: CURADOR, schema: CURAR_SCHEMA, model: 'haiku', tools: '', maxTurns: 3, what: 'uma curadoria', timeoutMs: 80000, signal });
+const discover = (body, signal) => ask({ prompt: descobrirPrompt(body), system: DESCOBRIDOR, schema: DESCOBRIR_SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 15, what: 'uma lista de fontes', signal });
 
 /* --------------------------------- HTTP ---------------------------------- */
 
 const send = (res, status, data) => {
+  if (res.destroyed) return; // o cliente já foi embora
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
 };
 
+/** Sinal que aborta se a conexão fechar antes da resposta (o app reiniciou ou desistiu). */
+function abortOnClose(res) {
+  const ctrl = new AbortController();
+  res.on('close', () => !res.writableFinished && ctrl.abort());
+  return ctrl.signal;
+}
+
+/** Corpo JSON até MAX_BODY; passou disso, para de guardar e corta a conexão. */
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) reject(new Error('pedido grande demais'));
-      chunks.push(c);
+      if (size <= MAX_BODY) return void chunks.push(c);
+      chunks.length = 0;
+      req.removeAllListeners('data');
+      reject(new Error('pedido grande demais'));
+      req.destroy(); // nada de continuar recebendo (nem de responder) um corpo desse tamanho
     });
     req.on('end', () => {
       try {
@@ -277,7 +299,7 @@ async function handleLesson(req, res) {
   if (!body.titulo || !/^https?:\/\//.test(body.link || '')) return send(res, 400, { error: 'Envie pelo menos { titulo, link } (link http/https).' });
   const started = Date.now();
   try {
-    const licao = await lesson(body);
+    const licao = await lesson(body, abortOnClose(res));
     console.log(`[ia] lição pronta em ${Math.round((Date.now() - started) / 1000)} s: ${body.titulo}`);
     send(res, 200, licao);
   } catch (e) {
@@ -300,7 +322,7 @@ async function handleAsk(req, res, { check, work, label, fail }) {
   if (invalid) return send(res, 400, { error: invalid });
   const started = Date.now();
   try {
-    const data = await work(body);
+    const data = await work(body, abortOnClose(res));
     console.log(`[ia] ${label} em ${Math.round((Date.now() - started) / 1000)} s`);
     send(res, 200, data);
   } catch (e) {
@@ -312,7 +334,7 @@ async function handleAsk(req, res, { check, work, label, fail }) {
 const handleCurate = (req, res) =>
   handleAsk(req, res, {
     check: (b) => (!Array.isArray(b.itens) || !b.itens.length || b.itens.length > 20 ? 'Envie { itens } com 1 a 20 itens.' : null),
-    work: (b) => curate(b.itens),
+    work: (b, signal) => curate(b.itens, signal),
     label: 'curadoria',
     fail: 'Não foi possível curar',
   });

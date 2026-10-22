@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stripHtml } from '../domain/text.js';
 
-const SAFE_SLUG = /^[\w.~-]+$/;
+// Slug do DevDocs (`laravel~5.6`, `node~18_lts`): sem barra, sem começar por ponto (nada de `.`/`..`) e sem `.tmp` (pasta de preparo).
+const SAFE_SLUG = /^[\w~-][\w.~-]*$/;
+const isSafeSlug = (slug) => typeof slug === 'string' && SAFE_SLUG.test(slug) && !slug.endsWith('.tmp');
 const KINDS = ['docs', 'radar', 'licoes', 'noticias'];
 const CHUNK = 200;
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -34,7 +36,11 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
   const pagesCache = new Map(); // slug -> db.json parseado (os últimos usados)
   let catalogCache = null;
 
+  const root = path.resolve(dir);
   const dirOf = (slug) => path.join(dir, slug);
+  /** Defesa extra: o caminho resolvido do docset fica sempre dentro de `dir`. */
+  const insideDir = (slug) => path.resolve(root, slug).startsWith(root + path.sep);
+  const usable = (slug) => isSafeSlug(slug) && insideDir(slug);
   const tmpOf = (slug) => path.join(dir, `${slug}.tmp`);
   const isReady = (slug) => fs.existsSync(path.join(dirOf(slug), 'db.json'));
 
@@ -107,21 +113,38 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
     }
   }
 
+  /** Só slug seguro e que está no catálogo do DevDocs (catálogo fora do ar: não instala). */
+  async function canInstall(slug) {
+    if (!usable(slug)) return false;
+    try {
+      return (await catalog()).some((d) => d.slug === slug);
+    } catch {
+      return false;
+    }
+  }
+
+  async function checkedInstall(slug) {
+    if (!(await canInstall(slug))) throw new Error('Docset inválido ou fora do catálogo');
+    return doInstall(slug);
+  }
+
   /** Baixa e indexa. Pedidos simultâneos do mesmo slug esperam a mesma instalação. */
   function install(slug) {
-    if (!SAFE_SLUG.test(slug)) return Promise.reject(new Error('Docset inválido'));
-    if (!running.has(slug)) running.set(slug, doInstall(slug).finally(() => running.delete(slug)));
+    if (!usable(slug)) return Promise.reject(new Error('Docset inválido'));
+    if (!running.has(slug)) running.set(slug, checkedInstall(slug).finally(() => running.delete(slug)));
     return running.get(slug);
   }
 
+  /** Só apaga o que está instalado (ou em andamento/erro) e dentro de `dir`. */
   function remove(slug) {
-    if (!SAFE_SLUG.test(slug)) return false;
+    if (!usable(slug)) return false;
     const had = isReady(slug) || status.has(slug);
+    if (!had) return false;
     index.removeDocset(slug);
     fs.rmSync(dirOf(slug), { recursive: true, force: true });
     pagesCache.delete(slug);
     status.delete(slug);
-    return had;
+    return true;
   }
 
   function pagesOf(slug) {
@@ -134,7 +157,7 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
 
   /** HTML (sanitizado) da página; null se o docset ou a página não existe. */
   function page(slug, pagePath) {
-    if (!SAFE_SLUG.test(slug) || !isReady(slug)) return null;
+    if (!usable(slug) || !isReady(slug)) return null;
     const key = noAnchor(pagePath);
     const pages = pagesOf(slug);
     return Object.hasOwn(pages, key) ? sanitize(pages[key], { slug, path: key }) : null;
@@ -162,5 +185,5 @@ export function createLibrary({ devdocs, index, dir, events = { publish() {} }, 
     }
   }
 
-  return { catalog, installed, install, remove, page, search, ensurePreselected };
+  return { catalog, canInstall, installed, install, remove, page, search, ensurePreselected };
 }

@@ -11,6 +11,19 @@ after(() => p?.stop());
 
 const docsList = async () => (await p.api('/api/biblioteca/docs')).body;
 
+describe('/api/biblioteca: caminho fora da pasta', () => {
+  test('DELETE e POST com %2E%2E, . ou slug fora do catálogo não mexem em nada', async () => {
+    for (const slug of ['%2E%2E', '..', '%2e', 'a%2Fb', 'nao-existe']) {
+      assert.equal((await p.api(`/api/biblioteca/docs/${slug}`, { method: 'DELETE' })).status, 404, slug);
+      assert.ok([400, 404].includes((await p.api(`/api/biblioteca/docs/${slug}`, { method: 'POST' })).status), slug);
+      assert.equal((await p.api(`/api/biblioteca/docs/${slug}/pagina?path=x`)).status, 404, slug);
+    }
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    assert.ok(fs.existsSync(path.join(p.env.DATA_DIR, 'biblioteca', 'indice.db')), 'a pasta da Biblioteca segue lá');
+  });
+});
+
 describe('/api/biblioteca', () => {
   test('lista o catálogo e instala o docset até ficar ready', async () => {
     const antes = await docsList();
@@ -72,8 +85,8 @@ describe('/api/biblioteca', () => {
     assert.equal((await p.api('/api/biblioteca/docs/mini', { method: 'DELETE' })).status, 404);
   });
 
-  test('docset que não existe no catálogo termina em erro, sem ficar pronto', async () => {
-    await p.api('/api/biblioteca/docs/naoexiste', { method: 'POST' });
-    await waitFor(async () => (await docsList()).instalados.some((d) => d.slug === 'naoexiste' && d.status === 'error'), { what: 'o erro' });
+  test('docset que não existe no catálogo é recusado na hora (404), sem baixar nada', async () => {
+    assert.equal((await p.api('/api/biblioteca/docs/naoexiste', { method: 'POST' })).status, 404);
+    assert.ok(!(await docsList()).instalados.some((d) => d.slug === 'naoexiste'));
   });
 });

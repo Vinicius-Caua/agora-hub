@@ -9,8 +9,8 @@ export function createFavoritesRepository(dataDir) {
   return {
     list: () => Object.values(items),
     ids: () => Object.keys(items),
-    has: (id) => Boolean(items[id]),
-    item: (id) => items[id]?.item || null,
+    has: (id) => Object.hasOwn(items, id), // __proto__, constructor… nunca contam como favorito
+    item: (id) => (Object.hasOwn(items, id) ? items[id].item : null),
     add(item, savedAt) {
       items[item.id] = { item: { ...item }, savedAt };
       file.save();

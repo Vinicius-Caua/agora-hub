@@ -8,7 +8,7 @@ export function createReadsRepository(dataDir) {
 
   return {
     ids: () => Object.keys(items),
-    has: (id) => Boolean(items[id]),
+    has: (id) => Object.hasOwn(items, id),
     add(ids, readAt) {
       ids.forEach((id) => (items[id] ??= readAt));
       file.save();

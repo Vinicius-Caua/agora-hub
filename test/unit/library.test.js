@@ -164,7 +164,7 @@ describe('indexação de conteúdo', () => {
 
 describe('indexação em lotes', () => {
   const bigDevdocs = (n) => ({
-    async catalog() { return []; },
+    async catalog() { return [{ slug: 'grande' }, { slug: 'g' }]; },
     async file(_slug, name) {
       if (name === 'index.json') return JSON.stringify({ entries: [] });
       return JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, `<p>pagina ${i} <b>texto</b> ${'palavra '.repeat(40)}</p>`])));
@@ -300,5 +300,40 @@ describe('índice sem varredura (C1) e podado (I1)', () => {
     assert.equal(calls, 0);
     await pending;
     assert.equal(calls, 1);
+  });
+});
+
+describe('Biblioteca: caminho fora da pasta (I5)', () => {
+  const setup = async () => {
+    const dir = tmp();
+    const docs = path.join(dir, 'docs');
+    const lib = createLibrary({ devdocs: fakeDevdocs(), index: createSearchIndex(path.join(dir, 'i.db')), dir: docs, log: () => {} });
+    await lib.install('php');
+    fs.writeFileSync(path.join(dir, 'vizinho.txt'), 'não apagar');
+    return { dir, docs, lib };
+  };
+
+  test("remove('..'), remove('.') e caminhos com barra não apagam nada", async () => {
+    const { dir, docs, lib } = await setup();
+    for (const slug of ['..', '.', '../docs', 'php/..', '..\\x', '', '.tmp', 'php.tmp', '%2E%2E']) assert.equal(lib.remove(slug), false, slug);
+    assert.ok(fs.existsSync(path.join(dir, 'vizinho.txt')));
+    assert.deepEqual(fs.readdirSync(docs), ['php']);
+    assert.equal(lib.remove('nao-instalado'), false);
+    assert.equal(lib.remove('php'), true);
+  });
+
+  test('install só aceita slug do catálogo e nunca . ou ..', async () => {
+    const { dir, lib } = await setup();
+    for (const slug of ['..', '.', '../x', 'fora-do-catalogo']) await assert.rejects(lib.install(slug), /Docset/, slug);
+    assert.ok(fs.existsSync(path.join(dir, 'vizinho.txt')));
+    assert.equal(await lib.canInstall('laravel~5.6'), true);
+    assert.equal(await lib.canInstall('..'), false);
+    assert.equal(await lib.canInstall('nao-existe'), false);
+  });
+
+  test('page com slug fora da pasta devolve null', async () => {
+    const { lib } = await setup();
+    for (const slug of ['..', '.', '../docs/php']) assert.equal(lib.page(slug, 'routing'), null, slug);
+    assert.equal(lib.page('php', 'routing'), '<p>middleware here</p>');
   });
 });

@@ -406,6 +406,11 @@ describe('Radar: lições em fila e Usar no trampo', () => {
       const put = (i, body) => q.api(`/api/estudos/guardados/${i}`, { method: 'PUT', body: JSON.stringify(body) });
       assert.equal((await put(id, { nota: '  ' })).status, 400);
       assert.equal((await put('nao-existe', { nota: 'x' })).status, 404);
+      for (const evil of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+        assert.equal((await put(evil, { nota: 'x' })).status, 404, evil);
+        assert.equal((await q.api(`/api/estudos/guardados/${evil}`, { method: 'DELETE' })).status, 404, evil);
+      }
+      assert.deepEqual((await q.api('/api/estudos/guardados')).body, []);
       const ok = await put(id, { nota: 'aplicar na API de pedidos', projeto: 'Pedidos' });
       assert.equal(ok.status, 200);
       assert.equal(ok.body.nota, 'aplicar na API de pedidos');
@@ -431,5 +436,24 @@ describe('Radar: lições em fila e Usar no trampo', () => {
     } finally {
       await q.stop();
     }
+  });
+});
+
+describe('pedido de outro site (CSRF)', () => {
+  const post = (headers) => fetch(`${p.url}/api/reads`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ ids: [] }) });
+
+  test('POST/PUT/DELETE em /api com Origin de outro site ou Sec-Fetch-Site cross-site é 403', async () => {
+    for (const headers of [{ Origin: 'https://evil.example' }, { Origin: 'http://localhost:1' }, { Origin: 'null' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+      const res = await post(headers);
+      assert.equal(res.status, 403, JSON.stringify(headers));
+    }
+    assert.equal((await fetch(`${p.url}/api/estudos/guardados/x`, { method: 'DELETE', headers: { Origin: 'https://evil.example' } })).status, 403);
+  });
+
+  test('mesmo site (Origin do próprio app, same-origin) ou sem Origin passam; GET nunca é barrado', async () => {
+    assert.notEqual((await post({ Origin: p.url })).status, 403);
+    assert.notEqual((await post({ 'Sec-Fetch-Site': 'same-origin', Origin: p.url })).status, 403);
+    assert.notEqual((await post({})).status, 403);
+    assert.equal((await fetch(`${p.url}/api/feed`, { headers: { Origin: 'https://evil.example' } })).status, 200);
   });
 });

@@ -16,8 +16,9 @@ export function bibliotecaRoutes({ library }) {
   });
 
   // Baixar e indexar é lento: responde 202 e o front acompanha o status em /biblioteca/docs.
-  router.post('/biblioteca/docs/:slug', (req, res) => {
+  router.post('/biblioteca/docs/:slug', async (req, res) => {
     const { slug } = req.params;
+    if (!(await library.canInstall(slug))) return res.status(404).json({ error: 'Docset não encontrado no catálogo' });
     library.install(slug).catch(() => {}); // o erro fica no status do docset
     const current = library.installed().find((d) => d.slug === slug);
     res.status(202).json(current || { slug, status: 'downloading' });
