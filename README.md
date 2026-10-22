@@ -36,7 +36,7 @@ O que está quente em tecnologia, de **163 fontes** (documentação oficial, blo
 - **Mesma história, um card:** itens de fontes diferentes sobre o mesmo assunto viram um card só, com "também em…".
 - **Estudar isto:** pede uma lição ao Claude. Os pedidos entram numa fila (uma lição por vez), a tela mostra a posição, e a fila sobrevive a reinício. A lição pronta fica guardada, e a do mesmo assunto vale para todas as fontes da história. Quando a Biblioteca tem a documentação da tecnologia, a lição recebe até 3 trechos dela e cita a página.
 - **Usar no trampo:** guarda o item com uma nota sua (e o projeto, se quiser). Os itens guardados aparecem na Biblioteca e nunca expiram.
-- **Claude como curador:** depois de cada coleta, resume em 3 linhas, em português, os melhores itens sem resumo e dá uma nota de relevância, que entra na ordem do *Para você*. Veja "Claude no hub".
+- **Claude como curador:** no próprio relógio (logo depois da primeira coleta e depois a cada 6 h), resume em 3 linhas, em português, os itens sem resumo do top 40 do *Para você* e dá uma nota de relevância, que entra na ordem. Veja "Claude no hub".
 - **Fontes:** o painel mostra quantas fontes estão ok e o erro das que falharam.
 
 ### Biblioteca
@@ -101,6 +101,9 @@ Tudo tem valor padrão. Para mudar, copie `.env.example` para `.env` e edite.
 | `CLAUDE_CODE_OAUTH_TOKEN` | vazio | Token da sua assinatura do Claude, gerado por `claude setup-token`. Sem ele, o Claude fica desligado e o resto funciona |
 | `IA_URL` | `http://ia:5000` | Container `ia` (Claude). Deixe vazio para desligar lições, curadoria e descoberta de fontes |
 | `IA_CURADORIA` | `1` | `0` (ou vazio) desliga só a curadoria automática do Radar, para poupar a cota. Lições e "Procurar fontes novas" continuam |
+| `IA_CURADORIA_MAX_DIA` | `8` | Máximo de chamadas do curador por dia (cada uma resume até 20 itens). O contador e o cooldown ficam em `data/estudos/curadoria.json` |
+| `IA_CURADORIA_LOTE_MIN` | `5` | Itens sem resumo que o curador espera juntar antes de chamar o Claude (ou 12 h do mais antigo) |
+| `IA_DESCOBERTA` | `0` | `1` liga a descoberta semanal automática de fontes. Desligada, só o botão *Procurar fontes novas* chama o Claude |
 | `ESTUDOS_RETENTION_DAYS` | `14` | Dias de itens do Radar guardados |
 | `BIBLIOTECA_PRESELECAO` | veja "Biblioteca" | Documentações baixadas sozinhas na subida, separadas por vírgula. Vazio desliga o download automático |
 | `DEVDOCS_URL` | `https://devdocs.io` | Catálogo da DevDocs |
@@ -179,14 +182,16 @@ O Claude é **opcional** e usa a sua assinatura, não a API. Ele roda no contain
 Com ele, o hub faz três coisas:
 
 - **Lições** ("Estudar isto"), em fila, uma por vez.
-- **Curadoria:** resumo em 3 linhas e nota para os melhores itens novos do Radar, em lotes, depois de cada coleta.
-- **Descoberta de fontes:** toda semana procura feeds novos nos temas do catálogo; o app confere se cada um lê pelo menos um item e só então propõe. Na Biblioteca, em *Fontes*, você aprova com um clique (a fonte vai para `data/estudos/fontes-extras.json`) ou recusa (não volta a ser sugerida). O botão *Procurar fontes novas* busca na hora.
+- **Curadoria:** resumo em 3 linhas e nota para os itens sem resumo do top 40 do *Para você*, em lotes de até 20. Relógio próprio: uma volta logo depois da primeira coleta e depois a cada 6 h, nunca a cada coleta. Espera juntar 5 itens (ou 12 h do mais antigo), faz no máximo `IA_CURADORIA_MAX_DIA` chamadas por dia, tenta cada item no máximo 2 vezes (24 h entre elas) e, se o Claude falhar, espera 1 h. Contador e espera sobrevivem ao reinício (`data/estudos/curadoria.json`).
+- **Descoberta de fontes:** o botão *Procurar fontes novas* procura feeds nos temas do catálogo (com `IA_DESCOBERTA=1`, também uma vez por semana, sozinho; o padrão é desligado para poupar a cota). Sugestões com endereço local, IP privado ou nome de container são descartadas; o app confere se cada um lê pelo menos um item e só então propõe. Na Biblioteca, em *Fontes*, você aprova com um clique (a fonte vai para `data/estudos/fontes-extras.json`) ou recusa (não volta a ser sugerida).
 
-Tudo isso gasta a cota da sua assinatura. Para poupar, use `IA_CURADORIA=0`: desliga só a curadoria automática, e lições e descoberta continuam. `IA_URL=` vazio desliga tudo. **Sem o token, o Radar, a Biblioteca, a busca e os guardados funcionam normalmente**; só os botões do Claude ficam apagados, com a explicação de como ligar.
+Tudo isso gasta a cota da sua assinatura. Para poupar, use `IA_CURADORIA=0` (desliga só a curadoria automática; lições e descoberta continuam) ou baixe `IA_CURADORIA_MAX_DIA`. A descoberta automática já nasce desligada (`IA_DESCOBERTA=0`). `IA_URL=` vazio desliga tudo. **Sem o token, o Radar, a Biblioteca, a busca e os guardados funcionam normalmente**; só os botões do Claude ficam apagados, com a explicação de como ligar.
 
 ### Biblioteca
 
-Na primeira subida, em segundo plano e uma por vez, o hub baixa estas documentações da DevDocs: `php`, `laravel~5.6`, a versão mais nova de `laravel`, `javascript`, `node`, `http`, `git`, `docker`, `postgresql`, `mysql` (se existir na DevDocs), `typescript`, `bash`, `nginx` e `redis`. As que já estão prontas são puladas. Para mudar a lista, use `BIBLIOTECA_PRESELECAO` (separada por vírgula, no formato da DevDocs, como `laravel~5.6`); vazia, desliga o download automático. As outras documentações ficam no gerenciador da Biblioteca.
+Na primeira subida, em segundo plano e uma por vez, o hub baixa estas documentações da DevDocs: `php`, `laravel~5.6`, a versão mais nova de `laravel`, `javascript`, `node`, `http`, `git`, `docker`, `postgresql`, `mysql` (se existir na DevDocs), `typescript`, `bash`, `nginx` e `redis`. As que já estão prontas são puladas. Para mudar a lista, use `BIBLIOTECA_PRESELECAO` (separada por vírgula, no formato da DevDocs, como `laravel~5.6`); vazia, desliga o download automático. As outras documentações ficam no gerenciador da Biblioteca. Só dá para instalar o que está no catálogo da DevDocs, e só dá para remover o que está instalado.
+
+O índice da busca é mantido sem atrapalhar as Notícias: cada notícia ou item do Radar novo entra em lotes, depois que a coleta já avisou o painel; na subida só entra o que ainda falta; e o que a limpeza apaga (3 dias de notícias, 14 do Radar) sai da busca junto.
 
 Os dados ficam no volume, em `data/biblioteca/`:
 
@@ -194,7 +199,7 @@ Os dados ficam no volume, em `data/biblioteca/`:
 data/biblioteca/
   docs/<slug>/     db.json e index.json de cada documentação baixada
   indice.db        índice SQLite (FTS5) da busca única: documentação, Radar, lições e notícias
-data/estudos/      itens do Radar, fila.json, guardados.json, licoes/, fontes-extras.json e fontes-sugeridas.json
+data/estudos/      itens do Radar, fila.json, guardados.json, licoes/, fontes-extras.json, fontes-sugeridas.json e curadoria.json
 ```
 
 Para tirar uma documentação, use *Remover* no gerenciador. O HTML das páginas é limpo no servidor antes de aparecer no leitor.

@@ -20,6 +20,14 @@ services:
       COTACOES_CACHE_MIN: ${COTACOES_CACHE_MIN:-2}
       IA_URL: ${IA_URL-http://ia:5000}
       IA_CURADORIA: ${IA_CURADORIA-1}
+      IA_CURADORIA_MAX_DIA: ${IA_CURADORIA_MAX_DIA:-8}
+      IA_CURADORIA_LOTE_MIN: ${IA_CURADORIA_LOTE_MIN:-5}
+      IA_DESCOBERTA: ${IA_DESCOBERTA:-0}
+      ESTUDOS_RETENTION_DAYS: ${ESTUDOS_RETENTION_DAYS:-14}
+      # Forma "-" (não ":-"): BIBLIOTECA_PRESELECAO= vazio no .env desliga o download automático
+      BIBLIOTECA_PRESELECAO: ${BIBLIOTECA_PRESELECAO-php,laravel~5.6,laravel,javascript,node,http,git,docker,postgresql,mysql,typescript,bash,nginx,redis}
+      DEVDOCS_URL: ${DEVDOCS_URL-https://devdocs.io}
+      DEVDOCS_DOCS_URL: ${DEVDOCS_DOCS_URL-https://documents.devdocs.io}
     volumes:
       - feira-data:/app/data # notícias, matérias salvas e favoritos
       - ./config:/app/config:ro # fontes, tags, filtros e cotações editáveis sem rebuild
