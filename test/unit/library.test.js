@@ -155,11 +155,9 @@ describe('indexação de conteúdo', () => {
     const { createIndexContent } = await import('../../src/application/index-content.js');
     const logs = [];
     const idx = createIndexContent({ index: { indexItems() { throw new Error('disco cheio'); } }, log: (m) => logs.push(m) });
-    assert.doesNotThrow(() => {
-      idx.noticias([{ id: 'a', title: 't' }]);
-      idx.radar([{ id: 'b', title: 't' }]);
-      idx.licao({ id: 'c', licao: { titulo: 'x' } });
-    });
+    assert.doesNotThrow(() => idx.licao({ id: 'c', licao: { titulo: 'x' } }));
+    await idx.noticias([{ id: 'a', title: 't' }]);
+    await idx.radar([{ id: 'b', title: 't' }]);
     assert.equal(logs.length, 3);
   });
 });
@@ -212,5 +210,95 @@ describe('indexação em lotes', () => {
     await lib.install('g');
     await lib.install('g');
     assert.equal(index.search('pagina', { limit: 100 }).filter((h) => h.ref === 'p1').length, 1);
+  });
+});
+
+describe('índice sem varredura (C1) e podado (I1)', () => {
+  const bigPages = (n) => Array.from({ length: n }, (_, i) => ({ path: `p${i}`, titulo: `Página ${i}`, texto: `pagina ${i} ${'palavra comprida de documentacao '.repeat(60)}` }));
+  const items = (n, prefix = 'n') => Array.from({ length: n }, (_, i) => ({ ref: `${prefix}${i}`, titulo: `Notícia ${i}`, texto: `texto da noticia ${i}` }));
+
+  test('upsert de item não cresce com o tamanho da documentação', () => {
+    const index = createSearchIndex(path.join(tmp(), 'i.db'));
+    index.indexDocset('grande', bigPages(5000));
+    const started = performance.now();
+    for (const it of items(200)) index.indexItems('noticias', [it]);
+    const ms = performance.now() - started;
+    assert.ok(ms < 250, `200 upserts levaram ${ms.toFixed(0)} ms`);
+    assert.equal(index.search('noticia', { kinds: ['noticias'], limit: 500 }).length, 200);
+  });
+
+  test('docsets(), promote e remoção funcionam pela tabela lateral', () => {
+    const index = createSearchIndex(path.join(tmp(), 'i.db'));
+    index.indexPages('a.tmp', PAGES);
+    index.commitDocset('a', 'a.tmp');
+    index.indexDocset('b', PAGES);
+    assert.deepEqual(index.docsets().sort(), ['a', 'b']);
+    assert.deepEqual([...new Set(index.search('middleware').map((h) => h.docset))].sort(), ['a', 'b']);
+    index.removeDocset('a');
+    assert.deepEqual(index.docsets(), ['b']);
+    assert.deepEqual(index.search('middleware').map((h) => h.docset), ['b']);
+  });
+
+  test('removeItems tira os itens podados e refs() lista o que está indexado', () => {
+    const index = createSearchIndex(path.join(tmp(), 'i.db'));
+    index.indexItems('noticias', items(3));
+    index.indexItems('radar', items(2, 'r'));
+    index.removeItems('noticias', ['n0', 'n2']);
+    assert.deepEqual(index.refs('noticias'), ['n1']);
+    assert.deepEqual(index.refs('radar').sort(), ['r0', 'r1']);
+    assert.deepEqual(index.search('noticia', { kinds: ['noticias'] }).map((h) => h.ref), ['n1']);
+  });
+
+  test('banco antigo (sem tabela lateral) é migrado ao abrir', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const file = path.join(tmp(), 'i.db');
+    const db = new DatabaseSync(file);
+    db.exec(`create virtual table busca using fts5(kind unindexed, ref unindexed, docset unindexed, titulo, texto, tokenize = 'unicode61 remove_diacritics 2')`);
+    db.prepare('insert into busca (kind, ref, docset, titulo, texto) values (?, ?, ?, ?, ?)').run('noticias', 'n1', '', 'Velho', 'alfa');
+    db.prepare('insert into busca (kind, ref, docset, titulo, texto) values (?, ?, ?, ?, ?)').run('docs', 'intro', 'php', 'Intro', 'alfa');
+    db.close();
+    const index = createSearchIndex(file);
+    assert.deepEqual(index.docsets(), ['php']);
+    index.indexItems('noticias', [{ ref: 'n1', titulo: 'Novo', texto: 'beta' }]);
+    assert.deepEqual(index.search('alfa').map((h) => h.ref), ['intro']);
+  });
+
+  test('sync no início indexa só o que falta, tira o que saiu do repo e não trava o laço > 100 ms', async () => {
+    const { createIndexContent } = await import('../../src/application/index-content.js');
+    const index = createSearchIndex(path.join(tmp(), 'i.db'));
+    index.indexItems('radar', [{ ref: 'velho', titulo: 'x', texto: 'y' }]);
+    const spy = { ...index, calls: 0, indexItems(kind, list) { spy.calls += list.length; return index.indexItems(kind, list); } };
+    const idx = createIndexContent({ index: spy });
+    const repo = Array.from({ length: 2000 }, (_, i) => ({ id: `r${i}`, title: `Item ${i}`, summary: `resumo ${i}` }));
+    let worst = 0;
+    let last = performance.now();
+    let done = false;
+    (function loop() {
+      const t = performance.now();
+      worst = Math.max(worst, t - last);
+      last = t;
+      if (!done) setImmediate(loop);
+    })();
+    try {
+      await idx.sync('radar', repo);
+    } finally {
+      done = true;
+    }
+    assert.ok(worst < 100, `laço travou ${worst.toFixed(0)} ms`);
+    assert.equal(spy.calls, 2000);
+    assert.ok(!index.refs('radar').includes('velho'));
+    spy.calls = 0;
+    await idx.sync('radar', repo);
+    assert.equal(spy.calls, 0, 'reindexou o que já estava no índice');
+  });
+
+  test('indexação vinda da coleta nunca roda no mesmo tique', async () => {
+    const { createIndexContent } = await import('../../src/application/index-content.js');
+    let calls = 0;
+    const idx = createIndexContent({ index: { indexItems() { calls++; } } });
+    const pending = idx.noticias([{ id: 'a', title: 't' }]);
+    assert.equal(calls, 0);
+    await pending;
+    assert.equal(calls, 1);
   });
 });

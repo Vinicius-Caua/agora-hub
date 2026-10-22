@@ -85,7 +85,14 @@ const library = createLibrary({
   sanitize: sanitizeDoc,
 });
 
-const pruneNews = createPruneNews({ news, favorites: favoritesRepo, articles, reads: readsRepo, retentionDays: config.retentionDays });
+const pruneNews = createPruneNews({
+  news,
+  favorites: favoritesRepo,
+  articles,
+  reads: readsRepo,
+  retentionDays: config.retentionDays,
+  onPruned: indexContent.removeNoticias, // a busca não fica com resultado de notícia que já saiu
+});
 const collect = createCollectNews({
   news,
   feeds,
@@ -117,7 +124,7 @@ fs.mkdirSync(estudosDir, { recursive: true });
 const estudosRepo = createNewsRepository(estudosDir);
 const estudosFiles = createConfigFiles({ ...config, fontesFile: config.estudosFontesFile });
 const noFiles = { has: () => false, remove: () => {} }; // estudos não têm favoritos, matérias nem lidas
-const pruneEstudos = createPruneNews({ news: estudosRepo, favorites: noFiles, articles: noFiles, reads: noFiles, retentionDays: config.estudosRetentionDays });
+const pruneEstudos = createPruneNews({ news: estudosRepo, favorites: noFiles, articles: noFiles, reads: noFiles, retentionDays: config.estudosRetentionDays, onPruned: indexContent.removeRadar });
 const studySources = createStudySources({ fontesFile: config.estudosFontesFile, extrasFile: path.join(estudosDir, 'fontes-extras.json') });
 const readEstudosSources = studySources.read;
 // Um pedido por vez no Reddit (429 com várias consultas juntas) e na API do Stack Exchange.
@@ -208,9 +215,12 @@ app.listen(config.port, () => {
   setTimeout(() => discovery.runIfDue().catch(logBackground), 60000); // semanal: confere ao subir e de hora em hora
   setInterval(() => discovery.runIfDue().catch(logBackground), 3600000);
   lessonQueue.start(); // retoma o que a fila tinha ao reiniciar
+  // Só o que falta no índice, em lotes; tira também o que a retenção apagou enquanto o app estava fora.
   setTimeout(() => {
-    indexContent.noticias(news.all());
-    indexContent.radar(estudosRepo.all());
+    indexContent
+      .sync('noticias', news.all())
+      .then(() => indexContent.sync('radar', estudosRepo.all()))
+      .catch(logBackground);
   }, 2000);
   // Docsets preselecionados: em segundo plano, um por vez, só os que faltam (lista vazia = desligado)
   if (config.bibliotecaPreselecao.length) setTimeout(() => library.ensurePreselected(config.bibliotecaPreselecao), 10000);

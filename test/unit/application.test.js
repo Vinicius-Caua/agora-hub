@@ -115,6 +115,17 @@ describe('limpeza', () => {
   });
 });
 
+describe('limpeza avisa o índice', () => {
+  test('onPruned recebe os ids que saíram (para tirar da busca)', () => {
+    const news = memoryNews([{ id: 'velha', publishedAt: hoursAgo(24 * 5) }, { id: 'nova', publishedAt: hoursAgo(1) }]);
+    const pruned = [];
+    const prune = createPruneNews({ news, favorites: { has: () => false }, articles: memoryArticles(), reads: { remove() {} }, retentionDays: 3, now, onPruned: (ids) => pruned.push(...ids) });
+    prune();
+    prune();
+    assert.deepEqual(pruned, ['velha']);
+  });
+});
+
 describe('tradução', () => {
   test('manchetes: traduz título e resumo em lotes e avisa cada lote', async () => {
     const items = Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, idioma: 'en', title: `t${i}`, summary: `s${i}` }));
