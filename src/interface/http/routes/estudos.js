@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 /** Feira de Estudos: Radar (feed, Atualizar), lições do Claude em fila e itens guardados (Usar no trampo). */
-export function estudosRoutes({ studies, radar, studyLesson, lessonQueue, savedItems, ia }) {
+export function estudosRoutes({ studies, radar, studyLesson, discovery, lessonQueue, savedItems, ia }) {
   const router = Router();
 
   router.get('/estudos/feed', (_req, res) => res.json({ ...studies.feed(), guardados: savedItems.list() }));
@@ -50,6 +50,30 @@ export function estudosRoutes({ studies, radar, studyLesson, lessonQueue, savedI
 
   router.delete('/estudos/guardados/:id', (req, res) => {
     if (!savedItems.remove(req.params.id)) return res.status(404).json({ error: 'Item não está guardado' });
+    res.status(204).end();
+  });
+
+  // Fontes sugeridas pelo Claude: o app já validou o feed; aprovar entra no catálogo, recusar não volta.
+  router.get('/estudos/fontes-sugeridas', (_req, res) => res.json(discovery.list()));
+
+  router.post('/estudos/fontes-sugeridas/buscar', async (_req, res) => {
+    if (!ia.enabled) return res.status(503).json({ error: 'IA desligada (IA_URL vazio).' });
+    try {
+      const { adicionadas } = await discovery.discover();
+      res.json({ adicionadas, ...discovery.list() });
+    } catch (err) {
+      res.status(502).json({ error: err.message });
+    }
+  });
+
+  router.post('/estudos/fontes-sugeridas/:id/aprovar', (req, res) => {
+    const fonte = discovery.approve(req.params.id);
+    if (!fonte) return res.status(404).json({ error: 'Sugestão não encontrada' });
+    res.json({ fonte, ...discovery.list() });
+  });
+
+  router.delete('/estudos/fontes-sugeridas/:id', (req, res) => {
+    if (!discovery.reject(req.params.id)) return res.status(404).json({ error: 'Sugestão não encontrada' });
     res.status(204).end();
   });
 

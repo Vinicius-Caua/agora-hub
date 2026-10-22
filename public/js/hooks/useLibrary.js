@@ -182,12 +182,67 @@ export function useLibrary({ router, navigation }) {
     }
   }
 
+  /* ----------------------------- fontes sugeridas ---------------------------- */
+
+  const sug = lib.sugeridas;
+  const drawFontes = () => renderBiblioteca(['bib-fontes']);
+
+  async function loadSugeridas() {
+    try {
+      sug.lista = (await api.fontesSugeridas()).sugeridas;
+    } catch {
+      return; // a lista é opcional: o erro só aparece nos botões
+    }
+    drawFontes();
+  }
+
+  async function searchSources() {
+    if (sug.buscando) return;
+    Object.assign(sug, { buscando: true, erro: null, aviso: null });
+    drawFontes();
+    try {
+      const res = await api.fontesBuscar();
+      sug.lista = res.sugeridas;
+      sug.aviso = res.adicionadas ? null : 'O Claude não achou fontes novas que o app conseguisse ler.';
+    } catch (e) {
+      sug.erro = `Não foi possível procurar fontes: ${e.message}`;
+    }
+    sug.buscando = false;
+    drawFontes();
+  }
+
+  /** Aprovada entra no catálogo: recarrega o feed para a tabela de fontes (e o Radar) já a mostrar. */
+  async function approveSource(id) {
+    try {
+      await api.fonteAprovar(id);
+      sug.lista = sug.lista.filter((s) => s.id !== id);
+      sug.erro = null;
+      const data = await api.estudos();
+      Object.assign(state.estudos, { items: data.items, meta: data.meta });
+    } catch (e) {
+      sug.erro = `Não foi possível aprovar: ${e.message}`;
+    }
+    drawFontes();
+  }
+
+  async function rejectSource(id) {
+    try {
+      await api.fonteRecusar(id);
+      sug.lista = sug.lista.filter((s) => s.id !== id);
+      sug.erro = null;
+    } catch (e) {
+      sug.erro = `Não foi possível recusar: ${e.message}`;
+    }
+    drawFontes();
+  }
+
   /* ----------------------------------- rota ---------------------------------- */
 
   /** Ao entrar na Biblioteca (ou mudar o endereço dentro dela): carrega o que falta e acerta o leitor. */
   function sync() {
     if (!inLibrary()) return;
     syncReader();
+    loadSugeridas();
     loadGuardados(); // pode ter mudado no Radar desde a última vez
     if (loadedDocs) return;
     loadedDocs = true;
@@ -201,6 +256,9 @@ export function useLibrary({ router, navigation }) {
       'bib-install': (btn) => install(btn.dataset.slug),
       'bib-remove': (btn) => remove(btn.dataset.slug),
       'bib-desguardar': (btn) => unsave(btn.dataset.id),
+      'bib-fonte-buscar': searchSources,
+      'bib-fonte-aprovar': (btn) => approveSource(btn.dataset.id),
+      'bib-fonte-recusar': (btn) => rejectSource(btn.dataset.id),
       'bib-goto': (btn, event) => {
         event.preventDefault(); // o endereço é do router
         goTo(btn);

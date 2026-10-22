@@ -62,7 +62,11 @@ export function createNewsItem(entry, fonte, { now, classify }) {
 /** Atualiza uma notícia já conhecida mantendo primeira aparição e traduções (se o título não mudou). */
 export function mergeNewsItem(existing, fresh) {
   const merged = { ...existing, ...fresh, firstSeenAt: existing.firstSeenAt, titlePt: existing.titlePt, summaryPt: existing.summaryPt };
-  if (existing.title !== fresh.title) delete merged.titlePt;
+  if (existing.title !== fresh.title) {
+    delete merged.titlePt;
+    delete merged.resumo3; // curadoria do Claude (resumo3, notaIa) sobrevive à coleta, menos se o título mudou
+    delete merged.notaIa;
+  }
   return merged;
 }
 

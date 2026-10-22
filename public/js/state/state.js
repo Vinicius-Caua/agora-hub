@@ -59,5 +59,6 @@ export const state = {
     filtro: '', // filtro do catálogo
     reader: null, // { doc, p, html } | { doc, p, loading } | { doc, p, error }
     guardados: null,
+    sugeridas: { lista: [], buscando: false, erro: null, aviso: null }, // fontes sugeridas pelo Claude
   },
 };

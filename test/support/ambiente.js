@@ -81,6 +81,8 @@ function feeds(base) {
       { title: 'Chipmakers rally as AI demand grows', link: art('chips'), summary: 'Nvidia and TSMC shares rise.', date: hoursAgo(4) },
     ]),
     // Outro veículo, mesma história (título quase igual, endereço próprio): vira "também em" no Radar
+    // Só a descoberta de fontes do `ia` falso aponta para cá: um feed legível que não está no catálogo
+    sugerida: atom([{ title: 'Hexagonal architecture in legacy PHP', link: `${base}/sugerida/hexagonal`, summary: 'Ports and adapters.', date: hoursAgo(5) }]),
     'global-b': atom([{ title: 'Military drones guided by AI reshape war in Ukraine', link: `${base}/outro-veiculo/drones`, summary: 'Same story, another outlet.', date: hoursAgo(2) }]),
   };
 }
@@ -160,7 +162,7 @@ const DEVDOCS_MINI = {
   },
   db: {
     intro: '<h1>Introdução ao Mini</h1><p>O Mini é um framework pequeno.</p><script>alert(1)</script><a href="rotas#basicas" onclick="x()">rotas</a>',
-    rotas: '<h1>Rotas</h1><p>Defina rotas com middleware e controladores. Use eager loading para evitar consultas repetidas.</p><style>p{}</style><a href="https://example.com/x">fora</a>',
+    rotas: '<h1>Rotas</h1><p>Defina rotas com middleware e controladores. Use eager loading para evitar consultas repetidas. Chipmakers também usam rotas.</p><style>p{}</style><a href="https://example.com/x">fora</a>',
     seguranca: '<h1>Segurança</h1><p>Use gate e policy.</p><a href="javascript:alert(1)">mal</a><img src="x" onerror="y()">',
   },
 };
@@ -183,12 +185,28 @@ const licaoFalsa = (req) => ({
   fontes: [],
 });
 
+/** Curadoria falsa: resumo e nota por item (drones = 10, chipmakers = 0, o resto = 5). */
+const curadoriaFalsa = (req) => ({
+  itens: req.itens.map((i) => ({ id: i.id, resumo3: `Resumo do Claude: ${i.titulo}`, nota0a10: /drones/i.test(i.titulo) ? 10 : /chipmakers/i.test(i.titulo) ? 0 : 5 })),
+});
+
+/** Feeds propostos pelo `ia` falso: um legível, um repetido do catálogo, um 404 e uma página que não é feed. */
+const fontesFalsas = (base) => ({
+  fontes: [
+    { nome: 'Blog Hexagonal', url: `${base}/rss/sugerida`, tema: 'arquitetura', familia: 'engenharia', motivo: 'Ports and adapters com exemplos em PHP.' },
+    { nome: 'Repetido', url: `${base}/rss/global`, tema: 'arquitetura', familia: 'engenharia', motivo: 'já existe' },
+    { nome: 'Feed morto', url: `${base}/rss/nao-existe`, tema: 'php', familia: 'comunidade', motivo: 'quebrado' },
+    { nome: 'Não é feed', url: `${base}/artigo/folha`, tema: 'php', familia: 'comunidade', motivo: 'página comum' },
+  ],
+});
+
 /**
  * Container `ia` falso, lento e controlável: com `hold()` cada geração espera o `release()`.
- * Sem `hold()`, responde na hora. `calls` guarda os pedidos de lição recebidos.
+ * Sem `hold()`, responde na hora. `calls` guarda os pedidos de lição; `curar` e `descobrir` guardam os
+ * corpos de /curar e /descobrir-fontes. `modo` ('ok' | 'malformado' | 'erro') muda a resposta delas.
  */
 function fakeIa() {
-  const ia = { calls: [], gate: null, release: () => {} };
+  const ia = { calls: [], curar: [], descobrir: [], modo: 'ok', gate: null, release: () => {} };
   ia.hold = () => {
     ia.gate = new Promise((resolve) => (ia.release = () => ((ia.gate = null), resolve())));
   };
@@ -243,6 +261,19 @@ async function startExternal() {
       ia.calls.push(body);
       await ia.gate;
       return send(200, 'application/json', JSON.stringify(licaoFalsa(body)));
+    }
+    if (url.pathname === '/ia/curar' && req.method === 'POST') {
+      const body = await readBody(req);
+      ia.curar.push(body);
+      if (ia.modo === 'erro') return send(502, 'application/json', JSON.stringify({ error: 'Não foi possível curar: tempo esgotado' }));
+      if (ia.modo === 'malformado') return send(200, 'application/json', JSON.stringify({ itens: [{ id: body.itens[0].id, resumo3: 42 }, null, { nota0a10: 'alta' }] }));
+      return send(200, 'application/json', JSON.stringify(curadoriaFalsa(body)));
+    }
+    if (url.pathname === '/ia/descobrir-fontes' && req.method === 'POST') {
+      ia.descobrir.push(await readBody(req));
+      if (ia.modo === 'erro') return send(502, 'application/json', JSON.stringify({ error: 'Não foi possível procurar fontes: tempo esgotado' }));
+      if (ia.modo === 'malformado') return send(200, 'application/json', JSON.stringify({ fontes: 'nada' }));
+      return send(200, 'application/json', JSON.stringify(fontesFalsas(base)));
     }
     if (url.pathname === '/devdocs/docs.json') return send(200, 'application/json', JSON.stringify(DEVDOCS_CATALOGO));
     const doc = /^\/devdocs-docs\/([\w~.-]+)\/(index|db)\.json$/.exec(url.pathname);
@@ -333,10 +364,11 @@ export async function waitFor(check, { timeout = 20000, every = 150, what = 'con
 
 /**
  * Sobe tudo e espera a primeira coleta e as traduções terminarem.
- * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }); `options.estudos` liga fontes de estudo falsas; `options.ia` liga o `ia` falso.
+ * `options.env` sobrescreve variáveis (ex.: { VOZ_URL: '' }); `options.estudos` liga fontes de estudo falsas; `options.ia` liga o `ia` falso (`options.iaModo`: 'malformado' | 'erro').
  */
 export async function startPainel(options = {}) {
   const ext = await startExternal();
+  if (options.iaModo) ext.ia.modo = options.iaModo; // ver fakeIa: vale já na primeira curadoria
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feira-e2e-'));
   const port = await freePort();
   const env = {

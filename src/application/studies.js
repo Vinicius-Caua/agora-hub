@@ -4,7 +4,7 @@
  * Quais fontes coletar em cada vez é do relógio do Radar (study-scheduler.js).
  */
 import { needsTranslation } from '../domain/news-item.js';
-import { scoreItem } from '../domain/relevance.js';
+import { blendScore, scoreItem } from '../domain/relevance.js';
 import { groupStories } from '../domain/story-groups.js';
 import { intervalOf } from '../domain/study-source.js';
 
@@ -41,7 +41,7 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
     const t = now();
     return groupStories(list(), { weightOf }).flatMap(({ lead, others }) => {
       const members = [lead, ...others];
-      return members.map((item) => ({ ...item, grupoId: lead.id, score: scoreItem(item, perfil, { now: t, groupSize: members.length, sourceWeight: weightOf(item) }) }));
+      return members.map((item) => ({ ...item, grupoId: lead.id, score: blendScore(scoreItem(item, perfil, { now: t, groupSize: members.length, sourceWeight: weightOf(item) }), item.notaIa) }));
     });
   }
 
@@ -151,5 +151,5 @@ export function createStudies({ repo, collect, translateHeadlines = async () => 
   /** grupoId da história do item (o próprio id se ele não está mais no feed). */
   const grupoOf = (id) => ranked().find((item) => item.id === id)?.grupoId || id;
 
-  return { feed: () => ({ items: ranked(), meta: meta() }), meta, refresh, translatePending, find, grupoOf };
+  return { feed: () => ({ items: ranked(), meta: meta() }), ranked, meta, refresh, translatePending, find, grupoOf };
 }

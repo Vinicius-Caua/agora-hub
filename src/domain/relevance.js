@@ -31,3 +31,6 @@ export function scoreItem(item, perfil = {}, { now = Date.now(), groupSize = 1, 
   const ageDays = Math.max(0, (now - Date.parse(item.publishedAt)) / DAY);
   return base * 0.5 ** (ageDays / HALF_LIFE_DAYS);
 }
+
+/** Mistura a nota do Claude (0 a 10) no score: `score * (0.5 + nota/10)`. Sem nota válida, o score fica como está. */
+export const blendScore = (score, nota) => (typeof nota === 'number' && Number.isFinite(nota) ? score * (0.5 + nota / 10) : score);

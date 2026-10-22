@@ -12,9 +12,9 @@ export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
     }
   }
 
-  /** Pede a lição; erro do container vira Error com a mensagem dele. */
-  async function lesson(request) {
-    const res = await fetch(`${url}/licao`, {
+  /** POST no container; erro dele vira Error com a mensagem dele. */
+  async function post(route, request) {
+    const res = await fetch(`${url}${route}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
@@ -25,5 +25,11 @@ export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
     return data;
   }
 
-  return { enabled, status, lesson };
+  return {
+    enabled,
+    status,
+    lesson: (request) => post('/licao', request),
+    curate: (itens) => post('/curar', { itens }),
+    discover: (request) => post('/descobrir-fontes', request),
+  };
 }

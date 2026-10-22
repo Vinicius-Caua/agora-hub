@@ -1,7 +1,9 @@
 /*
  * Container `ia`: gera lições de estudo com o Claude Code em modo -p (assinatura, não API).
  *   GET  /status  -> { pronto, motivo?, versao? }
- *   POST /licao   { titulo, link, resumo, fonte, tema } -> lição (JSON do esquema abaixo)
+ *   POST /licao   { titulo, link, resumo, fonte, tema, trechosDoc? } -> lição (JSON do esquema abaixo)
+ *   POST /curar   { itens: [{ id, titulo, resumo, fonte, tema }] (até 20) } -> { itens: [{ id, resumo3, nota0a10 }] }
+ *   POST /descobrir-fontes { temas, existentes: [url] } -> { fontes: [{ nome, url, tema, familia, motivo }] }
  * Sem dependências. Porta 5000 (PORT muda).
  *
  * Autenticação: CLAUDE_CODE_OAUTH_TOKEN (de `claude setup-token`). ANTHROPIC_API_KEY é removida do
@@ -14,7 +16,7 @@ import http from 'node:http';
 const PORT = Number(process.env.PORT || 5000);
 const TIMEOUT_MS = Number(process.env.IA_TIMEOUT_MS || 300000);
 const CLAUDE = process.env.CLAUDE_BIN || 'claude';
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 128 * 1024;
 
 const str = { type: 'string' };
 const SCHEMA = {
@@ -75,16 +77,68 @@ Como ensinar:
 - Quiz com exatamente 3 perguntas, 4 opções cada, "correta" é o índice (0 a 3) e a explicação diz por que.
 - "conceito" em markdown simples: parágrafos, **negrito**, \`código\` e listas com "- ".`;
 
-const lessonPrompt = ({ titulo, link, resumo, fonte, tema }) =>
-  `Monte uma lição de estudo a partir deste item da Feira de Estudos.
+const CURAR_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['itens'],
+  properties: {
+    itens: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'resumo3', 'nota0a10'],
+        properties: { id: str, resumo3: { type: 'string', description: 'Resumo em português em até 3 linhas curtas' }, nota0a10: { type: 'number', minimum: 0, maximum: 10 } },
+      },
+    },
+  },
+};
+
+const DESCOBRIR_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['fontes'],
+  properties: {
+    fontes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['nome', 'url', 'tema', 'familia', 'motivo'],
+        properties: { nome: str, url: str, tema: str, familia: str, motivo: str },
+      },
+    },
+  },
+};
+
+const CURADOR = `Você é o curador do Radar de estudos do Vinicius, desenvolvedor que trabalha com PHP 7.1 (legado, Laravel 5.6) e quer se especializar em arquitetura de software.
+Para cada item: escreva "resumo3" em português do Brasil, em até 3 linhas curtas (o que é e por que importa para ele), e dê "nota0a10" (0 = ruído, anúncio ou conteúdo raso; 10 = leitura imperdível para o perfil dele).
+Use só o título e o resumo recebidos, sem inventar fatos. Devolva todos os ids recebidos, sem mudar o id. Responda só com o JSON do esquema.`;
+
+const DESCOBRIDOR = `Você ajuda o Vinicius (PHP 7.1 legado, Laravel 5.6, arquitetura de software) a achar boas fontes de leitura para o Radar dele.
+Use WebSearch e confira com WebFetch. Proponha de 3 a 6 fontes com feed RSS/Atom (ou feed de canal do YouTube) público e gratuito, ativo e em temas do pedido.
+Nada de fonte só para assinantes (paywall) nem de pirataria. Não repita nenhuma URL da lista "existentes". "url" é o endereço do próprio feed.
+"familia" é uma destas: engenharia, comunidade, oficial, gov-seguranca, video, newsletter. "motivo" em português, uma frase. Responda só com o JSON do esquema.`;
+
+const lessonPrompt = ({ titulo, link, resumo, fonte, tema, trechosDoc }) => {
+  const docs = Array.isArray(trechosDoc) ? trechosDoc.slice(0, 3) : [];
+  const bloco = docs.length
+    ? `\n\nTrechos da documentação local do Vinicius (Biblioteca):\n${docs.map((d, i) => `[${i + 1}] ${d.docset} · ${d.titulo} (página ${d.path})\n${String(d.texto || '').slice(0, 1200)}`).join('\n\n')}\n\nPrefira a versão da documentação que bate com o perfil dele (Laravel 5.6, PHP 7.1) e cite as páginas usadas (docset e página) em "fontes" e no texto.`
+    : '';
+  return `Monte uma lição de estudo a partir deste item da Feira de Estudos.
 
 Título: ${titulo}
 Fonte: ${fonte || '?'}
 Tema: ${tema || 'geral'}
 Link: ${link}
-Resumo do feed: ${resumo || '(sem resumo)'}
+Resumo do feed: ${resumo || '(sem resumo)'}${bloco}
 
 Leia o link com WebFetch antes de tudo. Responda só com o JSON do esquema.`;
+};
+
+const curarPrompt = (itens) => `Itens do Radar para curar:\n${JSON.stringify(itens.map((i) => ({ id: i.id, titulo: i.titulo, resumo: String(i.resumo || '').slice(0, 450), fonte: i.fonte, tema: i.tema })))}\n\nResponda só com o JSON do esquema.`;
+
+const descobrirPrompt = ({ temas, existentes }) => `Temas de interesse: ${(temas || []).join(', ') || 'geral'}.\nExistentes (não repita): ${JSON.stringify(existentes || [])}\n\nResponda só com o JSON do esquema.`;
 
 /* ------------------------------- processos ------------------------------- */
 
@@ -146,27 +200,32 @@ function parseLesson(stdout) {
   return JSON.parse(text.slice(start, text.lastIndexOf('}') + 1));
 }
 
-async function lesson(body) {
+/** Uma chamada do claude -p com saída estruturada. `tools` vazio = sem ferramentas (mais barato). */
+async function ask({ prompt, system, schema, model, tools, maxTurns, what }) {
   const args = [
-    '-p', lessonPrompt(body),
+    '-p', prompt,
     '--output-format', 'json',
-    '--model', 'sonnet',
-    '--tools', 'WebFetch,WebSearch',
-    '--allowedTools', 'WebFetch,WebSearch',
+    '--model', model,
+    '--tools', tools,
+    ...(tools ? ['--allowedTools', tools] : []),
     '--permission-mode', 'dontAsk',
-    '--max-turns', '12',
+    '--max-turns', String(maxTurns),
     '--no-session-persistence',
-    '--append-system-prompt', MENTOR,
-    '--json-schema', JSON.stringify(SCHEMA),
+    '--append-system-prompt', system,
+    '--json-schema', JSON.stringify(schema),
   ];
   const { code, out, err } = await run(args, TIMEOUT_MS);
   try {
     return parseLesson(out);
   } catch (e) {
     const detail = (err || out).trim().slice(-300) || e.message;
-    throw new Error(`o Claude terminou (código ${code}) sem uma lição válida: ${detail}`);
+    throw new Error(`o Claude terminou (código ${code}) sem ${what} válido: ${detail}`);
   }
 }
+
+const lesson = (body) => ask({ prompt: lessonPrompt(body), system: MENTOR, schema: SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 12, what: 'uma lição' });
+const curate = (itens) => ask({ prompt: curarPrompt(itens), system: CURADOR, schema: CURAR_SCHEMA, model: 'haiku', tools: '', maxTurns: 3, what: 'uma curadoria' });
+const discover = (body) => ask({ prompt: descobrirPrompt(body), system: DESCOBRIDOR, schema: DESCOBRIR_SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 15, what: 'uma lista de fontes' });
 
 /* --------------------------------- HTTP ---------------------------------- */
 
@@ -216,9 +275,50 @@ async function handleLesson(req, res) {
   }
 }
 
+/** POST genérico: confere o pedido, roda o Claude e devolve o JSON ou { error }. */
+async function handleAsk(req, res, { check, work, label, fail }) {
+  const ready = status();
+  if (!ready.pronto) return send(res, 503, { error: ready.motivo });
+  let body;
+  try {
+    body = await readBody(req);
+  } catch (e) {
+    return send(res, 400, { error: `Pedido inválido: ${e.message}` });
+  }
+  const invalid = check(body);
+  if (invalid) return send(res, 400, { error: invalid });
+  const started = Date.now();
+  try {
+    const data = await work(body);
+    console.log(`[ia] ${label} em ${Math.round((Date.now() - started) / 1000)} s`);
+    send(res, 200, data);
+  } catch (e) {
+    console.log(`[ia] ${label} falhou em ${Math.round((Date.now() - started) / 1000)} s: ${e.message}`);
+    send(res, 502, { error: `${fail}: ${e.message}` });
+  }
+}
+
+const handleCurate = (req, res) =>
+  handleAsk(req, res, {
+    check: (b) => (!Array.isArray(b.itens) || !b.itens.length || b.itens.length > 20 ? 'Envie { itens } com 1 a 20 itens.' : null),
+    work: (b) => curate(b.itens),
+    label: 'curadoria',
+    fail: 'Não foi possível curar',
+  });
+
+const handleDiscover = (req, res) =>
+  handleAsk(req, res, {
+    check: (b) => (!Array.isArray(b.temas) || !Array.isArray(b.existentes) ? 'Envie { temas, existentes } (listas).' : null),
+    work: discover,
+    label: 'descoberta de fontes',
+    fail: 'Não foi possível procurar fontes',
+  });
+
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/status') return send(res, 200, status());
   if (req.method === 'POST' && req.url === '/licao') return void handleLesson(req, res);
+  if (req.method === 'POST' && req.url === '/curar') return void handleCurate(req, res);
+  if (req.method === 'POST' && req.url === '/descobrir-fontes') return void handleDiscover(req, res);
   send(res, 404, { error: 'Rota não encontrada' });
 });
 server.requestTimeout = 0; // a lição pode levar minutos; o limite é o TIMEOUT_MS do filho

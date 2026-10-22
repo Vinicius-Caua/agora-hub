@@ -20,6 +20,9 @@ import { createTranslateHeadlines } from './application/translate-headlines.js';
 import { createLessonQueue } from './application/lesson-queue.js';
 import { createSavedItems } from './application/saved-items.js';
 import { createStudies } from './application/studies.js';
+import { createStudyCurator } from './application/study-curator.js';
+import { createSourceDiscovery } from './application/source-discovery.js';
+import { createDocExcerpts } from './application/doc-excerpts.js';
 import { createStudyLesson } from './application/study-lesson.js';
 import { createStudyScheduler } from './application/study-scheduler.js';
 import { createIndexContent } from './application/index-content.js';
@@ -132,7 +135,10 @@ const studies = createStudies({
   readSources: readEstudosSources,
   readPerfil: estudosFiles.readPerfil, // relido a cada pedido do feed
   retentionDays: config.estudosRetentionDays,
-  onCollected: indexContent.radar,
+  onCollected: (fresh) => {
+    indexContent.radar(fresh);
+    curator.run(); // sem await: o Claude resume os melhores itens sem resumo em segundo plano
+  },
   translator,
   translateHeadlines: createTranslateHeadlines({ news: estudosRepo, translator }), // mesmo tradutor das notícias
   collect: createCollectNews({
@@ -150,7 +156,11 @@ const radar = createStudyScheduler({
   statusOf: (id) => estudosRepo.sourceStatus(id),
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
-const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find, onSaved: indexContent.licao });
+const curator = createStudyCurator({ items: studies.ranked, repo: estudosRepo, ia });
+const discovery = createSourceDiscovery({ ia, readSource: (f) => studyReaders.read(f.url, f), catalog: readEstudosSources, dir: estudosDir });
+// A lição recebe até 3 trechos da documentação local (Biblioteca) para citar as versões do Vinicius.
+const docExcerpts = createDocExcerpts({ search: library.search });
+const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find, docs: docExcerpts, onSaved: indexContent.licao });
 // A lição é gerada e guardada sob o grupoId (o líder da história): qualquer fonte da história acha a mesma lição.
 // Fila persistente (fila.json): "Estudar isto" enfileira, um worker gera uma lição por vez.
 const filaRepo = createLessonQueueRepository(estudosDir);
@@ -177,6 +187,7 @@ const app = createHttpApp({
   studies,
   radar,
   studyLesson,
+  discovery,
   lessonQueue,
   savedItems,
   ia,
@@ -191,6 +202,9 @@ app.listen(config.port, () => {
   setTimeout(() => newsroom.refresh('início'), 1000);
   setTimeout(() => radar.runNow(), 3000); // só as fontes devidas: o ritmo sobrevive ao reinício
   radar.start();
+  setTimeout(() => curator.run(), 8000); // o que já estava guardado sem resumo
+  setTimeout(() => discovery.runIfDue(), 60000); // semanal: confere ao subir e de hora em hora
+  setInterval(() => discovery.runIfDue(), 3600000);
   lessonQueue.start(); // retoma o que a fila tinha ao reiniciar
   setTimeout(() => {
     indexContent.noticias(news.all());

@@ -29,7 +29,7 @@ const KNOWN_AREAS = new Set(TEMAS.map((t) => t.area));
 /** Chave da seção (tema) de um item, para o idioma (`idioma:estudos-<tema>` nas preferências). */
 export const langKeyOf = (item) => `estudos-${KNOWN_AREAS.has(item.area) ? item.area : 'geral'}`;
 
-const IA_HELP = 'Para ligar: rode "claude setup-token" no seu terminal, cole o token em CLAUDE_CODE_OAUTH_TOKEN no .env e suba o container ia.';
+export const IA_HELP = 'Para ligar: rode "claude setup-token" no seu terminal, cole o token em CLAUDE_CODE_OAUTH_TOKEN no .env e suba o container ia.';
 
 export const ABAS = [
   { id: 'perfil', nome: 'Para você' },
@@ -95,6 +95,7 @@ export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt', 
     <div class="card-main">
       <h3 class="card-title"><a href="${esc(item.link)}" target="_blank" rel="noopener">${esc(displayTitle(item, lang))}</a>${LangPill(badge)}</h3>
       ${when(summary, () => `<p class="card-summary">${esc(summary)}</p>`)}
+      ${when(item.resumo3, () => `<p class="est-resumo3"><span class="est-claude">Resumo do Claude</span>${esc(item.resumo3)}</p>`)}
       <div class="card-meta">
         <time datetime="${item.publishedAt}" title="${fullDate(item.publishedAt)}">${timeAgo(item.publishedAt)}</time>
       </div>

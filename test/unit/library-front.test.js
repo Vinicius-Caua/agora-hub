@@ -75,3 +75,34 @@ describe('Biblioteca: componentes', () => {
     assert.equal((f.match(/<tr/g) || []).length, 3);
   });
 });
+
+describe('Claude no Radar e nas Fontes: componentes', () => {
+  const ruim = '<img src=x onerror=alert(1)>';
+  const sug = { id: 'ia-1', nome: ruim, url: 'https://x.example/f?a=1&b=2', tema: 'php', familia: '<b>f</b>', motivo: `<script>alert(1)</script>` };
+
+  test('card do Radar mostra o resumo do Claude escapado só quando existe', async () => {
+    const { StudyCard } = await import('../../public/js/components/StudiesHot.js');
+    const item = { id: 'a', title: 'T', source: 'S', link: 'https://x.example/a', publishedAt: new Date().toISOString(), summary: 's', area: 'php' };
+    assert.ok(!StudyCard({ item, uid: 'U', ia: { pronto: true } }).includes('Resumo do Claude'));
+    const html = StudyCard({ item: { ...item, resumo3: ruim }, uid: 'U', ia: { pronto: true } });
+    assert.ok(html.includes('Resumo do Claude'));
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;') && !html.includes(ruim));
+  });
+
+  test('Sugeridas lista com Aprovar e Recusar e escapa tudo que vem do Claude', () => {
+    const html = Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [sug] } });
+    assert.ok(html.includes('Sugeridas pelo Claude'));
+    for (const act of ['bib-fonte-aprovar', 'bib-fonte-recusar', 'bib-fonte-buscar']) assert.ok(html.includes(`data-act="${act}"`), act);
+    assert.ok(!html.includes('<script>') && !html.includes(ruim) && !html.includes('<b>f</b>'));
+    assert.ok(html.includes('href="https://x.example/f?a=1&amp;b=2"'));
+  });
+
+  test('sem IA pronta o botão fica desabilitado com a dica; o erro aparece só ali', () => {
+    const off = Fontes({ meta: { fontes: [] }, ia: { pronto: false, motivo: 'IA desligada (IA_URL vazio).' }, sugeridas: { lista: [] } });
+    assert.match(off, /est-disabled" title="IA desligada[^"]*"><button[^>]*disabled>Procurar fontes novas/);
+    assert.ok(!off.includes('data-act="bib-fonte-buscar"'));
+    const err = Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [], erro: 'Não foi possível: <x>' } });
+    assert.ok(err.includes('role="alert"') && err.includes('&lt;x&gt;'));
+    assert.ok(!Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [] } }).includes('role="alert"'));
+  });
+});

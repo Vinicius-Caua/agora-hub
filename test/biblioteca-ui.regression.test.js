@@ -24,14 +24,14 @@ after(async () => {
   await p?.stop();
 });
 
-async function abrir(hash = '#/estudos/biblioteca') {
+async function abrir(hash = '#/estudos/biblioteca', pronto = '#bib-busca') {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   await page.setViewport({ width: 1440, height: 900 });
   page.on('pageerror', (err) => (page.erros ||= []).push(err.message));
   await page.goto(`${p.url}/${hash}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#feira-estudos #bib-busca');
+  await page.waitForSelector(`#feira-estudos ${pronto}`);
   page.fechar = () => ctx.close();
   return page;
 }
@@ -107,6 +107,39 @@ describe('Biblioteca na tela', () => {
       await page.click('#bib-guardados [data-act="bib-desguardar"]');
       await page.waitForSelector('#bib-guardados .bib-guardado', { hidden: true });
       assert.deepEqual((await p.api('/api/estudos/guardados')).body, []);
+    } finally {
+      await page.fechar();
+    }
+  });
+  test('Fontes: Procurar fontes novas mostra a sugestão do Claude; o erro fica no controle; Aprovar põe a fonte na tabela', async () => {
+    const antes = (await p.api('/api/estudos/feed')).body.meta.fontes.length;
+    const page = await abrir();
+    try {
+      await page.waitForSelector('#bib-fontes tbody tr');
+      p.ext.ia.modo = 'erro';
+      await page.click('#bib-fontes [data-act="bib-fonte-buscar"]');
+      await page.waitForSelector('#bib-fontes .bib-sugeridas [role="alert"]');
+      assert.match(await text(page, '#bib-fontes .bib-sugeridas [role="alert"]'), /tempo esgotado/);
+      assert.equal(await page.$$eval('[role="alert"]', (e) => e.length), 1, 'o erro aparece só no controle de fontes');
+      p.ext.ia.modo = 'ok';
+      await page.click('#bib-fontes [data-act="bib-fonte-buscar"]');
+      await page.waitForSelector('#bib-fontes .bib-sugerida');
+      assert.match(await text(page, '#bib-fontes .bib-sugerida'), /Blog Hexagonal.*arquitetura.*engenharia.*Ports and adapters/s);
+      assert.equal(await page.$('#bib-fontes .bib-sugeridas [role="alert"]'), null);
+      await page.click('#bib-fontes [data-act="bib-fonte-aprovar"]');
+      await page.waitForSelector('#bib-fontes .bib-sugerida', { hidden: true });
+      await waitFor(async () => (await page.$$eval('#bib-fontes tbody tr', (r) => r.length)) === antes + 1, { what: 'a fonte aprovada na tabela' });
+      assert.match(await text(page, '#bib-fontes tbody'), /Blog Hexagonal/);
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('Radar: o card mostra o resumo do Claude com o selo', async () => {
+    const page = await abrir('#/estudos/radar', '.est-card');
+    try {
+      await page.waitForSelector('.est-card .est-resumo3');
+      assert.match(await text(page, '.est-card .est-resumo3'), /^Resumo do Claude\s*Resumo do Claude: /);
     } finally {
       await page.fechar();
     }

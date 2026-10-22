@@ -5,7 +5,7 @@
  */
 import { esc, when } from '../core/html.js';
 import { timeAgo } from '../core/format.js';
-import { sourceInfo } from './StudiesHot.js';
+import { IA_HELP, sourceInfo } from './StudiesHot.js';
 
 export const KINDS = [
   { id: 'docs', nome: 'Documentação' },
@@ -170,7 +170,40 @@ const FonteRow = (f) => {
   return `<tr class="${bad ? 'err' : ''}"><td>${esc(f.nome)}</td><td>${esc(f.familia || f.tipo || '')}</td><td>${sourceInfo(f)}</td><td>${esc(last)}</td><td>${f.intervalMin ? `${f.intervalMin} min` : '—'}</td></tr>`;
 };
 
-export function Fontes({ meta }) {
+/* Sugeridas pelo Claude: tudo que vem dele é texto remoto, escapado com esc. */
+const Sugerida = (s) => `
+  <li class="bib-sugerida" data-id="${esc(s.id)}">
+    <div>
+      <strong>${esc(s.nome)}</strong> <em class="bib-tag">${esc(s.tema)}</em> <em class="bib-tag">${esc(s.familia)}</em>
+      <p class="bib-nota">${esc(s.motivo)}</p>
+      <a class="bib-url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.url)}</a>
+    </div>
+    <span class="bib-actions">
+      <button type="button" class="btn small primary" data-act="bib-fonte-aprovar" data-id="${esc(s.id)}">Aprovar</button>
+      <button type="button" class="btn small ghost" data-act="bib-fonte-recusar" data-id="${esc(s.id)}">Recusar</button>
+    </span>
+  </li>`;
+
+function BuscarFontes({ ia, buscando }) {
+  if (!ia?.pronto) {
+    const why = esc(`${ia?.motivo || 'IA indisponível.'} ${ia?.motivo?.includes('setup-token') ? '' : IA_HELP}`.trim());
+    return `<span class="est-disabled" title="${why}"><button type="button" class="btn small primary" disabled>Procurar fontes novas</button></span>`;
+  }
+  return `<button type="button" class="btn small primary ${buscando ? 'is-busy' : ''}" data-act="bib-fonte-buscar" ${buscando ? 'disabled' : ''}>${buscando ? 'Procurando…' : 'Procurar fontes novas'}</button>`;
+}
+
+export function Sugeridas({ ia, sugeridas }) {
+  const { lista = [], buscando = false, erro = null, aviso = null } = sugeridas || {};
+  return `
+  <div class="bib-sugeridas bib-body">
+    <div class="bib-sugeridas-head"><h3 class="bib-sub">Sugeridas pelo Claude</h3>${BuscarFontes({ ia, buscando })}</div>
+    ${when(erro, () => `<p class="bib-erro" role="alert">${esc(erro)}</p>`)}
+    ${when(aviso && !erro, () => `<p class="bib-hint">${esc(aviso)}</p>`)}
+    ${lista.length ? `<ul class="bib-list">${lista.map(Sugerida).join('')}</ul>` : `<p class="bib-hint">${buscando ? 'O Claude está procurando e o app confere cada feed. Pode levar alguns minutos.' : 'Nenhuma sugestão pendente. A busca roda sozinha uma vez por semana.'}</p>`}
+  </div>`;
+}
+
+export function Fontes({ meta, ia, sugeridas }) {
   const fontes = meta?.fontes;
   const body = !fontes
     ? '<p class="bib-hint bib-body">Carregando…</p>'
@@ -178,6 +211,7 @@ export function Fontes({ meta }) {
   return `
     <section class="panel" id="bib-fontes">
       <div class="panel-head"><h2>Fontes</h2><span class="uid">EST-BIB-FONTES</span></div>
+      ${Sugeridas({ ia, sugeridas })}
       ${body}
     </section>`;
 }
@@ -191,7 +225,7 @@ export const PARTS = {
   'bib-instalados': DocsInstalled,
   'bib-catalogo': DocsCatalog,
   'bib-guardados': Guardados,
-  'bib-fontes': ({ estudos }) => Fontes(estudos || {}),
+  'bib-fontes': ({ estudos, sugeridas }) => Fontes({ ...(estudos || {}), sugeridas }),
 };
 
 export function Library({ estudos, biblioteca }) {
@@ -202,7 +236,7 @@ export function Library({ estudos, biblioteca }) {
     ${Busca(b)}
     ${DocReader(b)}
     <div class="bib-grid">
-      <div class="sections">${Guardados(b)}${Fontes(estudos || {})}</div>
+      <div class="sections">${Guardados(b)}${Fontes({ ...(estudos || {}), sugeridas: b.sugeridas })}</div>
       <div class="bib-side">${Docs(b)}</div>
     </div>
   </main>`;
