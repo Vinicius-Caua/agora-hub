@@ -132,9 +132,10 @@ const radar = createStudyScheduler({
 });
 const ia = createClaudeIaClient({ url: config.iaUrl });
 const studyLesson = createStudyLesson({ dir: path.join(estudosDir, 'licoes'), ia, find: studies.find });
+// A lição é gerada e guardada sob o grupoId (o líder da história): qualquer fonte da história acha a mesma lição.
 // Fila persistente (fila.json): "Estudar isto" enfileira, um worker gera uma lição por vez.
 const filaRepo = createLessonQueueRepository(estudosDir);
-const lessonQueue = createLessonQueue({ repo: filaRepo, generate: (id) => studyLesson.getOrCreate(id), groupOf: studies.grupoOf });
+const lessonQueue = createLessonQueue({ repo: filaRepo, generate: (id) => studyLesson.getOrCreate(studies.grupoOf(id)), groupOf: studies.grupoOf });
 const guardadosRepo = createSavedItemsRepository(estudosDir);
 const savedItems = createSavedItems({ repo: guardadosRepo, items: studies.find });
 

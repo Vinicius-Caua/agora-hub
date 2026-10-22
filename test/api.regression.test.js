@@ -372,6 +372,32 @@ describe('Radar: lições em fila e Usar no trampo', () => {
     }
   });
 
+  test('história pedida primeiro por uma fonte que não é o líder: o líder e a outra fonte recebem a mesma lição, gerada uma vez', async () => {
+    const q = await startPainel({ estudos: true, ia: true });
+    try {
+      const { items } = await feed(q);
+      const drones = items.filter((i) => /drones/i.test(i.title));
+      const lider = drones.find((i) => i.id === i.grupoId);
+      const outro = drones.find((i) => i.id !== i.grupoId);
+      const post = (id) => q.api(`/api/estudos/licao/${id}`, { method: 'POST' });
+      q.ext.ia.hold();
+      assert.equal((await post(outro.id)).status, 202);
+      assert.equal((await post(lider.id)).status, 202, 'mesma história: mesmo job');
+      q.ext.ia.release();
+      const get = (id) => q.api(`/api/estudos/licao/${id}`);
+      await waitFor(async () => (await get(lider.id)).body.licao, { what: 'a lição do líder' });
+      const a = await get(lider.id);
+      const b = await get(outro.id);
+      assert.equal(a.status, 200);
+      assert.equal(b.status, 200);
+      assert.deepEqual(a.body, b.body);
+      assert.equal((await post(lider.id)).status, 200, 'do cache, sem gerar de novo');
+      assert.equal(q.ext.ia.calls.length, 1);
+    } finally {
+      await q.stop();
+    }
+  });
+
   test('guardados: PUT guarda com nota, GET lista, DELETE remove, nota vazia é 400, item desconhecido 404', async () => {
     const q = await startPainel({ estudos: true });
     try {
