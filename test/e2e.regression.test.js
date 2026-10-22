@@ -389,9 +389,14 @@ describe('interface', { skip }, () => {
     try {
       await page.evaluate(() => (window.__marca = 1));
       await page.type('#f-q', 'regulacao');
+      await page.waitForFunction(() => document.querySelector('#sections mark')); // busca (com atraso) já aplicada
       const card = await page.waitForSelector(cardBy('Congresso discute'));
       await (await card.$('.card-actions [data-act="toggle"]')).click();
-      await page.waitForSelector('.reader');
+      await page.waitForSelector('.reader .reader-body p'); // matéria carregada: o card não muda mais sozinho
+      await page.evaluate(() => {
+        document.querySelector('.reader').__marca = 1;
+        document.querySelector('#sections .card').__marca = 1;
+      });
 
       await page.click('#lateral a[href="#/estudos"]');
       await page.waitForSelector('#feira-noticias[hidden]');
@@ -400,6 +405,8 @@ describe('interface', { skip }, () => {
       assert.equal(await page.evaluate(() => window.__marca), 1, 'sem recarregar');
       assert.equal(await page.$eval('#f-q', (i) => i.value), 'regulacao');
       assert.ok(await page.$('.reader'), 'leitor continua aberto');
+      assert.equal(await page.evaluate(() => document.querySelector('.reader').__marca), 1, 'mesmo nó do leitor, sem redesenhar');
+      assert.equal(await page.evaluate(() => document.querySelector('#sections .card').__marca), 1, 'mesmo nó do card, sem redesenhar');
 
       const id = await page.$eval('#live-list .live-item', (li) => li.dataset.id);
       const { items } = (await p.api('/api/feed')).body;
@@ -422,6 +429,20 @@ describe('interface', { skip }, () => {
       await page.goto(`${p.url}/#/rota-que-nao-existe`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => location.hash === '#/noticias/favoritos');
       await page.waitForSelector('#sec-favoritos');
+    } finally {
+      await page.fechar();
+    }
+  });
+
+  test('a lateral mantém o foco do teclado ao navegar', async () => {
+    const page = await abrir();
+    try {
+      const global = '#lateral a[href="#/noticias/global"]';
+      await page.focus(global);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#sec-global-tecnologia');
+      await page.waitForSelector(`${global}[aria-current="page"]`);
+      assert.equal(await page.evaluate((s) => document.activeElement === document.querySelector(s), global), true);
     } finally {
       await page.fechar();
     }

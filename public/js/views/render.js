@@ -140,9 +140,13 @@ export function renderDateline() {
   $('#btn-refresh').classList.toggle('is-busy', Boolean(state.meta.fetching));
 }
 
+/** Redesenha a lateral; se o foco do teclado estava nela, volta para o mesmo link. */
 export function renderSidebar() {
+  const lateral = $('#lateral');
+  const focused = lateral.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
   const counts = { nacional: countByRegion(state, 'nacional'), global: countByRegion(state, 'global'), favoritos: state.favIds.size };
-  $('#lateral').innerHTML = Sidebar({ feiras: FEIRAS, route: currentRoute(state), counts });
+  lateral.innerHTML = Sidebar({ feiras: FEIRAS, route: currentRoute(state), counts });
+  if (focused) $(`a[href="${focused}"]`, lateral)?.focus();
 }
 
 /**

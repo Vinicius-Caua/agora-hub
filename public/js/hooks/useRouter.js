@@ -14,10 +14,11 @@ function canonicalize(route) {
 }
 
 export function useRouter({ navigation }) {
-  /** Troca de feira só esconde/mostra: o DOM das notícias continua vivo. */
+  /** Troca de feira só esconde/mostra: os cards só são redesenhados se a aba mudar. */
   function apply(route, render = true) {
+    const tabChanged = route.tab !== state.tab;
     state.feira = route.feira;
-    if (route.feira === 'noticias') navigation.setTab(route.tab, render);
+    if (route.feira === 'noticias') navigation.setTab(route.tab, render && tabChanged);
     renderFeira();
     renderSidebar();
   }
