@@ -179,14 +179,14 @@ const sourceRow = (f) => {
   return `<li class="${cls}"><i></i><span>${esc(f.nome)}</span><em>${sourceInfo(f)}</em></li>`;
 };
 
-function Aside({ grupos, meta, jump }) {
+function Aside({ grupos, meta }) {
   const fontes = meta?.fontes || [];
   const ok = fontes.filter((f) => f.status?.ok).length;
   const temas = grupos
     .map((g) => {
       const inner = `<span>${esc(g.title)}</span><em>${g.list.length}</em>`;
       const id = `sec-${g.uid.toLowerCase()}`;
-      return `<li>${jump ? `<a href="#${id}" data-act="est-jump" data-target="${id}">${inner}</a>` : `<a class="is-off">${inner}</a>`}</li>`; // os pulos só valem na aba com seções por tema
+      return `<li><a href="#${id}" data-act="est-jump" data-target="${id}" title="Ver ${esc(g.title)} em Mais recentes">${inner}</a></li>`; // na aba Para você, o pulo troca para Mais recentes (a que tem seções por tema)
     })
     .join('');
   return `
@@ -266,7 +266,7 @@ export function StudiesHot({ estudos }) {
     ${Tabs({ aba })}
     <div class="layout">
       <div class="sections">${body}</div>
-      ${Aside({ grupos, meta: estudos.meta, jump: aba === 'recentes' })}
+      ${Aside({ grupos, meta: estudos.meta })}
     </div>
   </main>`;
 }

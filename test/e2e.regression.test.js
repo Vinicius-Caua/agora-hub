@@ -439,6 +439,22 @@ describe('interface', { skip }, () => {
       await page.click('#feira-estudos [data-aba="recentes"]');
       await page.waitForSelector('#feira-estudos [data-aba="recentes"][aria-selected="true"]');
       assert.deepEqual(await ordem(), ['drones', 'chips'], 'Mais recentes: drones (2 h) antes de chipmakers (4 h)');
+
+      // EST-TEMAS a partir de "Para você": troca para "Mais recentes" e chega na seção do tema
+      await page.click('#feira-estudos [data-aba="perfil"]');
+      await page.waitForSelector('#feira-estudos [data-aba="perfil"][aria-selected="true"]');
+      const alvo = await page.$eval('.est-temas a[data-act="est-jump"]', (a) => a.dataset.target);
+      await page.click('.est-temas a[data-act="est-jump"]');
+      await page.waitForSelector('#feira-estudos [data-aba="recentes"][aria-selected="true"]');
+      await page.waitForFunction((id) => {
+        const r = document.getElementById(id)?.getBoundingClientRect();
+        return r && r.top >= -2 && r.top < window.innerHeight;
+      }, {}, alvo);
+
+      // EST-FONTES rola dentro da caixa em vez de esticar a página
+      const fontes = await page.$eval('.est-aside .src-list:not(.est-temas)', (ul) => { const c = getComputedStyle(ul); return { overflowY: c.overflowY, maxHeight: c.maxHeight }; });
+      assert.equal(fontes.overflowY, 'auto');
+      assert.equal(fontes.maxHeight, '360px');
     } finally {
       await ctx.close();
       await q.stop();

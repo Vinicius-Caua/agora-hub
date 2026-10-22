@@ -376,7 +376,6 @@ body.has-player .toasts { bottom: 90px; }
 .est-tab[aria-selected='true'] { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .est-also { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .est-also a { color: var(--ink-2); }
-.est-temas .is-off { cursor: default; }
 .est-ia { display: inline-flex; align-items: center; gap: 6px; }
 .est-ia i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .est-ia.on i { background: var(--t-verde); }
@@ -408,7 +407,8 @@ body.has-player .toasts { bottom: 90px; }
 .bib-url { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .est-disabled { display: inline-flex; cursor: help; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
-.est-aside .src-list { max-height: none; }
+.est-aside .est-temas { max-height: none; }
+.est-aside .src-list:not(.est-temas) { max-height: 360px; } /* EST-FONTES: 163 fontes rolam dentro da caixa */
 .est-temas a { display: flex; gap: 8px; width: 100%; text-decoration: none; padding: 2px 0; }
 .est-temas a:hover span { text-decoration: underline; }
 .est-temas li { padding: 4px 14px; }

@@ -259,11 +259,7 @@ export function useEstudos() {
         clearOverrides(key);
         renderEstudos();
       },
-      'est-aba': (btn) => {
-        est.aba = abaOf({ aba: btn.dataset.aba });
-        prefs.set('radar-aba', est.aba);
-        renderEstudos();
-      },
+      'est-aba': (btn) => setAba(btn.dataset.aba),
       'est-card-lang': (btn) => toggleCardLang(cardId(btn)),
       'est-study': (btn) => study(cardId(btn)),
       'est-trampo': (btn) => toggleTrampo(cardId(btn)),
@@ -281,9 +277,21 @@ export function useEstudos() {
       },
       'est-jump': (btn, event) => {
         event.preventDefault(); // o hash é das rotas: rola sem trocar o endereço
+        showTemas();
         document.getElementById(btn.dataset.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
     });
+  }
+
+  function setAba(aba) {
+    est.aba = abaOf({ aba });
+    prefs.set('radar-aba', est.aba);
+    renderEstudos();
+  }
+
+  /** As seções por tema só existem em "Mais recentes": o pulo de EST-TEMAS troca de aba antes de rolar. */
+  function showTemas() {
+    if (est.aba !== 'recentes') setAba('recentes');
   }
 
   return { bind, load, refresh };
