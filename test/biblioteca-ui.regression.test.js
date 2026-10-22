@@ -97,11 +97,13 @@ describe('Biblioteca na tela', () => {
   test('Guardados lista o item guardado no Radar, e Fontes lista as fontes com status', async () => {
     const { body: feed } = await p.api('/api/estudos/feed');
     const id = feed.items[0].id;
-    await p.api(`/api/estudos/guardados/${id}`, { method: 'PUT', body: JSON.stringify({ nota: 'usar no checkout', projeto: 'Loja' }) });
+    const saved = (await p.api(`/api/estudos/guardados/${id}`, { method: 'PUT', body: JSON.stringify({ nota: 'usar no checkout', projeto: 'Loja' }) })).body;
     const page = await abrir();
     try {
       await page.waitForSelector('#bib-guardados .bib-guardado');
       assert.match(await text(page, '#bib-guardados'), /usar no checkout.*Loja/s);
+      assert.match(saved.item.link, /^https?:\/\//);
+      assert.equal(await page.$eval('#bib-guardados .bib-guardado a', (a) => a.getAttribute('href')), saved.item.link, 'o guardado abre o link do item');
       await page.waitForSelector('#bib-fontes tbody tr');
       assert.equal(await page.$$eval('#bib-fontes tbody tr', (r) => r.length), feed.meta.fontes.length);
       assert.match(await text(page, '#bib-fontes'), /EST-BIB-FONTES/);

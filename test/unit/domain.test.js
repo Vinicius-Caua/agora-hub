@@ -88,6 +88,12 @@ describe('notícia', () => {
     enclosure: { url: 'https://x.com/i.jpg', type: 'image/jpeg' },
   };
 
+  test('createNewsItem recusa link que não é http(s) (javascript:, data:, relativo)', () => {
+    for (const link of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,x', '/relativo', 'ftp://x.com/a']) {
+      assert.equal(createNewsItem({ ...entry, link, guid: undefined }, fonte, { now: NOW, classify: tagger.classify }), null, link);
+    }
+  });
+
   test('createNewsItem normaliza título, link, idioma, data e classifica', () => {
     const item = createNewsItem(entry, fonte, { now: NOW, classify: tagger.classify });
     assert.equal(item.title, 'Chips rally');

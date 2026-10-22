@@ -65,8 +65,10 @@ describe('Biblioteca: componentes', () => {
   });
 
   test('guardados e fontes', () => {
-    const g = [{ item: { id: 'a', title: '<i>T</i>', url: 'https://x.dev/a' }, nota: 'nota', projeto: 'Loja', savedAt: '2026-10-22T10:00:00Z' }];
+    // Mesmo formato da resposta de PUT /api/estudos/guardados/:id: o item do Radar tem `link` (não `url`).
+    const g = [{ item: { id: 'a', title: '<i>T</i>', link: 'https://x.dev/a', source: 'S' }, nota: 'nota', projeto: 'Loja', savedAt: '2026-10-22T10:00:00Z' }];
     const html = Guardados({ ...base(), guardados: g });
+    assert.ok(html.includes('href="https://x.dev/a"'), 'Guardados linka o item pelo link');
     assert.ok(html.includes('&lt;i&gt;T&lt;/i&gt;') && html.includes('Loja') && html.includes('data-id="a"'));
     assert.match(Guardados({ ...base(), guardados: [] }), /Nada guardado/);
     const fontes = [{ id: 'f', nome: 'Fonte', familia: 'reddit', tipo: 'rss', intervalMin: 60, status: { ok: true, count: 3, lastFetchAt: '2026-10-22T10:00:00Z' } }, { id: 'g', nome: 'Falha', familia: 'hn', intervalMin: 30, status: { ok: false, error: 'HTTP 500' } }];
@@ -104,5 +106,45 @@ describe('Claude no Radar e nas Fontes: componentes', () => {
     const err = Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [], erro: 'Não foi possível: <x>' } });
     assert.ok(err.includes('role="alert"') && err.includes('&lt;x&gt;'));
     assert.ok(!Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [] } }).includes('role="alert"'));
+  });
+});
+
+describe('links remotos só http(s) (safeHref)', () => {
+  const evil = ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:x', '//evil.example/x', '', null, undefined];
+
+  test('safeHref devolve a URL só se for http(s); o resto vira #', async () => {
+    const { safeHref } = await import('../../public/js/core/html.js');
+    assert.equal(safeHref('https://x.dev/a?b=1'), 'https://x.dev/a?b=1');
+    assert.equal(safeHref('HTTP://x.dev'), 'HTTP://x.dev');
+    for (const u of evil) assert.equal(safeHref(u), '#', String(u));
+  });
+
+  test('Card, StudyCard, Lesson, Guardados, Sugeridas e o leitor nunca põem javascript: num href', async () => {
+    const { Card } = await import('../../public/js/components/Card.js');
+    const { StudyCard } = await import('../../public/js/components/StudiesHot.js');
+    const { Lesson } = await import('../../public/js/components/Lesson.js');
+    const { Reader } = await import('../../public/js/components/Reader.js');
+    const bad = 'javascript:alert(1)';
+    const item = { id: 'a', title: 'T', source: 'S', link: bad, publishedAt: new Date().toISOString(), summary: 's', area: 'php' };
+    const htmls = [
+      Card({ item, uid: 'U', key: 'k', title: 'T', summary: '', tags: [], badge: { foreign: false }, expanded: false, fav: false, isNew: false, reader: '', highlight: (t) => t }),
+      StudyCard({ item, uid: 'U', ia: { pronto: true }, also: [{ ...item, id: 'b', source: 'O' }] }),
+      Lesson({ uid: 'U', entry: { licao: { titulo: 'L', nivel: 'x', fontes: [{ url: bad, titulo: 'f' }] } }, view: {} }),
+      Guardados({ ...base(), guardados: [{ item, nota: 'n', projeto: '', savedAt: '2026-10-22T10:00:00Z' }] }),
+      Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [{ id: 's', nome: 'n', url: bad, tema: 't', familia: 'f', motivo: 'm' }] } }),
+      Reader({ item, uid: 'U', key: 'k', article: { error: 'x' }, lang: 'pt', blocks: [], foreign: false, listenButton: '', highlight: (t) => t }),
+    ];
+    for (const html of htmls) assert.ok(!/href="\s*javascript:/i.test(html), html.slice(0, 300));
+  });
+});
+
+describe('"Usar no trampo": rascunho', () => {
+  test('o formulário mostra o rascunho (escapado) por cima do que estava guardado', async () => {
+    const { StudyCard } = await import('../../public/js/components/StudiesHot.js');
+    const item = { id: 'a', title: 'T', source: 'S', link: 'https://x.example/a', publishedAt: new Date().toISOString(), summary: 's', area: 'php' };
+    const guardado = { nota: 'antiga', projeto: 'P0' };
+    const html = StudyCard({ item, uid: 'U', ia: { pronto: true }, guardado, formOpen: true, draft: { nota: 'meio <b>escrito</b>', projeto: 'P"1' } });
+    assert.ok(html.includes('meio &lt;b&gt;escrito&lt;/b&gt;</textarea>') && html.includes('value="P&quot;1"'));
+    assert.ok(StudyCard({ item, uid: 'U', ia: { pronto: true }, guardado, formOpen: true }).includes('antiga</textarea>'));
   });
 });

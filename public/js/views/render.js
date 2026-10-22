@@ -163,7 +163,22 @@ function drawView(feira, el, force = false) {
   const sub = state.subs[feira.id];
   if (!feira.view || (!force && el.dataset.sub === String(sub))) return;
   el.dataset.sub = String(sub);
-  el.innerHTML = feira.view({ sub, estudos: estudosProps(), biblioteca: state.biblioteca });
+  keepingFocus(el, () => (el.innerHTML = feira.view({ sub, estudos: estudosProps(), biblioteca: state.biblioteca })));
+}
+
+/**
+ * Campo de formulário com foco dentro de `root` (ex.: a nota do "Usar no trampo"): depois do redesenho,
+ * devolve o foco e o cursor ao campo de mesmo card e mesmo `name`. O texto vem do rascunho no estado.
+ */
+function keepingFocus(root, redraw) {
+  const active = document.activeElement;
+  const field = active?.name && root.contains(active) ? { card: active.closest('.est-card')?.id, name: active.name, start: active.selectionStart, end: active.selectionEnd } : null;
+  redraw();
+  if (!field?.card) return;
+  const again = document.querySelector(`#${CSS.escape(field.card)} [name="${CSS.escape(field.name)}"]`);
+  if (!again) return;
+  again.focus();
+  again.setSelectionRange?.(field.start, field.end);
 }
 
 /** Estado de Estudos para as views, com o idioma da seção (preferência) ligado. */
@@ -190,7 +205,7 @@ export function rerenderStudyCard(id) {
   const item = state.estudos.items?.find((i) => i.id === id);
   if (!el || !item) return;
   const uid = $('.card-top .uid', el)?.textContent || '';
-  el.replaceWith(toElement(studyCardHtml(estudosProps(), item, uid)));
+  keepingFocus(el, () => el.replaceWith(toElement(studyCardHtml(estudosProps(), item, uid))));
 }
 
 function showFeira(feira) {

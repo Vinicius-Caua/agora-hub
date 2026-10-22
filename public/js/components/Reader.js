@@ -1,4 +1,4 @@
-import { esc, join, when } from '../core/html.js';
+import { esc, join, safeHref, when } from '../core/html.js';
 import { ICON } from './icons.js';
 
 const TAG_BY_TYPE = { h: 'h4', quote: 'blockquote', li: 'li', p: 'p' };
@@ -7,7 +7,7 @@ const Head = (uid, extra = '') => `<div class="reader-head">${extra}<span class=
 
 const Notice = (html) => `<div class="notice">${html}</div>`;
 
-const siteLink = (link, label) => `<a href="${esc(link)}" target="_blank" rel="noopener">${label}</a>`;
+const siteLink = (link, label) => `<a href="${esc(safeHref(link))}" target="_blank" rel="noopener">${label}</a>`;
 
 const Loading = (uid) =>
   `<div class="reader">${Head(uid, 'Abrindo a matéria…')}<div class="skeleton"></div><div class="skeleton" style="width:92%"></div><div class="skeleton" style="width:80%"></div></div>`;

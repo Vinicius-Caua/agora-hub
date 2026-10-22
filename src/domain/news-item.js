@@ -3,7 +3,7 @@ import { fold, stripHtml, truncate } from './text.js';
 
 const HOUR = 3600000;
 const SUMMARY_MAX = 450;
-const isHttp = (u) => /^https?:\/\//.test(u || '');
+const isHttp = (u) => /^https?:\/\//i.test(u || '');
 const isImageEnclosure = (e) => e?.url && /image|jpe?g|png|webp/i.test(e.type || e.url);
 const isImageMedia = (m) => m?.$?.url && (!m.$.medium || m.$.medium === 'image') && !/\.(mp4|mp3)$/i.test(m.$.url);
 
@@ -37,7 +37,7 @@ const defaultLanguage = (fonte) => fonte.idioma || (fonte.regiao === 'nacional' 
 /** Converte um item cru do feed na notícia do painel, ou null se faltar link/título. */
 export function createNewsItem(entry, fonte, { now, classify }) {
   const link = normalizeLink(entry.link || entry.guid || '');
-  if (!link || !entry.title) return null;
+  if (!isHttp(link) || !entry.title) return null; // javascript:, data: e afins nunca viram link no painel
   const title = stripHtml(entry.title);
   const summary = summaryOf(entry, title);
   const { tags, areas } = classify({ title, summary, area: fonte.area, sourceTags: fonte.tags || [] });

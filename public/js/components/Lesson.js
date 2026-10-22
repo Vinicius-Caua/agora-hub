@@ -1,5 +1,5 @@
 import { plural } from '../core/format.js';
-import { esc, join, when } from '../core/html.js';
+import { esc, join, safeHref, when } from '../core/html.js';
 
 /* ------------------------------ markdown simples ------------------------------ */
 
@@ -124,7 +124,7 @@ function Quiz({ quiz }, answers) {
 
 const Sources = (fontes = []) =>
   when(fontes.length, () =>
-    Part('Fontes', `<ul class="les-sources">${fontes.map((f) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo || f.url)}</a></li>`).join('')}</ul>`),
+    Part('Fontes', `<ul class="les-sources">${fontes.map((f) => `<li><a href="${esc(safeHref(f.url))}" target="_blank" rel="noopener">${esc(f.titulo || f.url)}</a></li>`).join('')}</ul>`),
   );
 
 /**

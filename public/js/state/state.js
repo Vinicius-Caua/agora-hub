@@ -48,6 +48,7 @@ export const state = {
     views: new Map(), // id -> { hints, solution, answers } (estado da lição na tela)
     guardados: new Map(), // id -> { item, nota, projeto, savedAt } (Usar no trampo)
     trampo: new Set(), // ids com o formulário de "Usar no trampo" aberto
+    rascunhos: new Map(), // id -> { nota, projeto } digitados e ainda não salvos (sobrevivem ao redesenho do card)
   },
   /** Biblioteca (Estudos): carregada pelo hooks/useLibrary.js ao abrir o subgrupo. */
   biblioteca: {

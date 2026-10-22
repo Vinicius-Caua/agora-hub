@@ -1,4 +1,4 @@
-import { esc, when } from '../core/html.js';
+import { esc, safeHref, when } from '../core/html.js';
 import { fullDate, timeAgo } from '../core/format.js';
 import { ICON } from './icons.js';
 import { Tag } from './Tag.js';
@@ -19,7 +19,7 @@ const Actions = ({ item, expanded, fav, read }) => `
       <button class="btn small" data-act="toggle">${expanded ? `${ICON.up}Recolher` : `${ICON.read}Ler matéria`}</button>
       <button class="btn small fav" data-act="fav" aria-pressed="${fav}">${ICON.star}${fav ? 'Favoritado' : 'Favoritar'}</button>
       <button class="btn small read" data-act="read" aria-pressed="${read}" title="${read ? 'Marcar como não lida' : 'Marcar como lida'}">${ICON.check}${read ? 'Lida' : 'Marcar como lida'}</button>
-      <a class="btn small ghost" data-act="site" href="${esc(item.link)}" target="_blank" rel="noopener">${ICON.ext}Abrir no site</a>
+      <a class="btn small ghost" data-act="site" href="${esc(safeHref(item.link))}" target="_blank" rel="noopener">${ICON.ext}Abrir no site</a>
     </div>`;
 
 /**

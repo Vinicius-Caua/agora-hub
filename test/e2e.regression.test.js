@@ -485,6 +485,20 @@ describe('interface', { skip }, () => {
       await page.click(`#est-${id1} [data-act="est-trampo-cancel"]`);
       await page.waitForSelector(`#est-${id1} .est-trampo-form`, { hidden: true });
 
+      // Rascunho sobrevive ao redesenho (trocar de aba e voltar redesenha a feira toda, como o poll da tradução)
+      await page.click(`#est-${id1} [data-act="est-trampo"]`);
+      await page.type(`#est-${id1} textarea[name="nota"]`, 'meio escrito');
+      await page.type(`#est-${id1} input[name="projeto"]`, 'Proj');
+      await page.click('[data-act="est-aba"][data-aba="recentes"]');
+      await page.click('[data-act="est-aba"][data-aba="perfil"]');
+      assert.equal(await page.$eval(`#est-${id1} textarea[name="nota"]`, (t) => t.value), 'meio escrito');
+      assert.equal(await page.$eval(`#est-${id1} input[name="projeto"]`, (t) => t.value), 'Proj');
+      await page.click(`#est-${id1} [data-act="est-trampo-cancel"]`);
+      await page.waitForSelector(`#est-${id1} .est-trampo-form`, { hidden: true });
+      await page.click(`#est-${id1} [data-act="est-trampo"]`);
+      assert.equal(await page.$eval(`#est-${id1} textarea[name="nota"]`, (t) => t.value), '', 'Cancelar descarta o rascunho');
+      await page.click(`#est-${id1} [data-act="est-trampo-cancel"]`);
+
       // Fila: ia lenta
       q.ext.ia.hold();
       await page.click(`#est-${id1} [data-act="est-study"]`);

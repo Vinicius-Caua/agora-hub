@@ -210,7 +210,16 @@ export function useEstudos() {
   /** "Usar no trampo": abre/fecha o formulário, guarda a nota e remove. */
   function toggleTrampo(id) {
     est.trampo.has(id) ? est.trampo.delete(id) : est.trampo.add(id);
+    est.rascunhos.delete(id); // abrir começa do que está guardado; Cancelar descarta o rascunho
     rerenderStudyCard(id);
+  }
+
+  /** Cada tecla no formulário vai para o rascunho do card: o poll e a fila redesenham sem perder o texto. */
+  function keepDraft(event) {
+    const form = event.target.closest?.('.est-trampo-form');
+    if (!form) return;
+    const id = cardId(form);
+    est.rascunhos.set(id, { nota: form.querySelector('[name="nota"]').value, projeto: form.querySelector('[name="projeto"]').value });
   }
 
   async function saveTrampo(btn) {
@@ -222,6 +231,7 @@ export function useEstudos() {
     try {
       est.guardados.set(id, await api.guardar(id, { nota, projeto }));
       est.trampo.delete(id);
+      est.rascunhos.delete(id);
     } catch (e) {
       toast(`Não foi possível guardar: ${e.message}`);
     }
@@ -240,6 +250,7 @@ export function useEstudos() {
   }
 
   function bind() {
+    $('.hub').addEventListener('input', keepDraft);
     onAction($('.hub'), {
       'est-refresh': refresh,
       'est-lang': (btn) => {

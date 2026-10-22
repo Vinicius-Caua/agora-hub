@@ -3,7 +3,7 @@
  * Componentes puros: recebem o estado de `state.biblioteca` (e `estudos`) e devolvem HTML.
  * As regiões com id `bib-<parte>` são redesenhadas sozinhas (ver PARTS), para a busca não perder o foco.
  */
-import { esc, when } from '../core/html.js';
+import { esc, safeHref, when } from '../core/html.js';
 import { timeAgo } from '../core/format.js';
 import { IA_HELP, sourceInfo } from './StudiesHot.js';
 
@@ -145,10 +145,13 @@ function Docs(b) {
 
 /* ------------------------------ guardados / fontes ------------------------- */
 
+/** Guardado aponta para o link do item (o campo do Radar é `link`); sem link http(s), volta para o Radar. */
+const savedHref = (item) => (safeHref(item.link) === '#' ? '#/estudos/radar' : safeHref(item.link));
+
 const Saved = (g) => `
   <li class="bib-guardado">
     <div>
-      <a href="${esc(g.item.url || '#/estudos/radar')}" ${when(g.item.url, 'target="_blank" rel="noopener noreferrer"')}>${esc(g.item.titlePt || g.item.title)}</a>
+      <a href="${esc(savedHref(g.item))}" ${when(savedHref(g.item) !== '#/estudos/radar', 'target="_blank" rel="noopener noreferrer"')}>${esc(g.item.titlePt || g.item.title)}</a>
       <p class="bib-nota">${esc(g.nota)}${when(g.projeto, ` <em class="bib-tag">${esc(g.projeto)}</em>`)}</p>
       <time class="bib-quando" datetime="${esc(g.savedAt)}">guardado ${esc(timeAgo(g.savedAt))}</time>
     </div>
@@ -176,7 +179,7 @@ const Sugerida = (s) => `
     <div>
       <strong>${esc(s.nome)}</strong> <em class="bib-tag">${esc(s.tema)}</em> <em class="bib-tag">${esc(s.familia)}</em>
       <p class="bib-nota">${esc(s.motivo)}</p>
-      <a class="bib-url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.url)}</a>
+      <a class="bib-url" href="${esc(safeHref(s.url))}" target="_blank" rel="noopener noreferrer">${esc(s.url)}</a>
     </div>
     <span class="bib-actions">
       <button type="button" class="btn small primary" data-act="bib-fonte-aprovar" data-id="${esc(s.id)}">Aprovar</button>
