@@ -69,7 +69,7 @@ function Loading(uid, seconds, entry) {
       ? '<p class="est-queue" role="status">Gerando agora.</p>'
       : '';
   return `<div class="reader lesson">${Head(uid, queued(entry) ? 'Na fila…' : `Gerando a lição… <span class="est-elapsed">${seconds} s</span>`)}${queue}
-    <div class="notice">O Claude está lendo a fonte e montando a lição, pode levar 1–2 min. Pode continuar navegando: a lição fica salva e não é gerada de novo.</div>
+    <div class="notice">A IA está lendo a fonte e montando a lição, pode levar 1–3 min. Pode continuar navegando: a lição fica salva e não é gerada de novo.</div>
     <div class="skeleton"></div><div class="skeleton" style="width:92%"></div><div class="skeleton" style="width:80%"></div></div>`;
 }
 
@@ -145,7 +145,7 @@ export function Lesson({ uid, entry, view, seconds = 0 }) {
   const l = entry.licao;
   return join(
     '<div class="reader lesson">',
-    Head(uid, `<span class="les-level">${esc(l.nivel)}</span><span>Lição gerada pelo Claude${when(entry.segundos, ` em ${entry.segundos} s`)}</span><button class="btn small ghost" data-act="est-study-redo" title="Descarta esta lição e pede outra ao Claude (usa a sua cota). Útil para lições com o quiz antigo, mais fácil.">Gerar de novo</button>`),
+    Head(uid, `<span class="les-level">${esc(l.nivel)}</span><span>Lição gerada pela IA${when(entry.segundos, ` em ${entry.segundos} s`)}</span><button class="btn small ghost" data-act="est-study-redo" title="Descarta esta lição e pede outra à IA (usa a sua cota). Útil para lições com o quiz antigo, mais fácil.">Gerar de novo</button>`),
     `<h3 class="les-title">${esc(l.titulo)}</h3>`,
     Part('Conceito', markdown(l.conceito)),
     Part('Por que importa', markdown(l.porQueImporta)),

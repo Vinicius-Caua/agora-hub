@@ -32,7 +32,7 @@ function createCuratorState(file) {
 }
 
 /**
- * Curador do Radar: o Claude resume em 3 linhas e dá nota aos itens sem resumo que estão no top 40 do feed
+ * Curador do Radar: a IA resume em 3 linhas e dá nota aos itens sem resumo que estão no top 40 do feed
  * (por score), em lotes de 20. Roda no próprio relógio (`start()`: uma volta logo após subir e depois a cada
  * 6 h), nunca a cada coleta. Falha ou saída malformada só vai para o log: o item segue utilizável sem resumo.
  * Para poupar a cota:
@@ -114,7 +114,7 @@ export function createStudyCurator({
     return entries.length;
   }
 
-  /** Um lote: devolve quantos itens ganharam resumo, ou null se o Claude falhou (liga o cooldown). */
+  /** Um lote: devolve quantos itens ganharam resumo, ou null se a IA falhou (liga o cooldown). */
   async function curateLot(lot) {
     markTried(lot);
     countCall();
@@ -122,7 +122,7 @@ export function createStudyCurator({
       const data = await ia.curate(lot.map((it) => ({ id: it.id, titulo: it.title, resumo: it.summary, fonte: it.source, tema: it.area })));
       const done = store(validEntries(data, new Set(lot.map((it) => it.id))));
       if (done) return done;
-      log('[estudos] curadoria: o Claude não devolveu itens válidos, ignorado');
+      log('[estudos] curadoria: a IA não devolveu itens válidos, ignorado');
     } catch (err) {
       log(`[estudos] curadoria falhou: ${err.message}`);
     }

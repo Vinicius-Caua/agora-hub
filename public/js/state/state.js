@@ -60,6 +60,8 @@ export const state = {
     filtro: '', // filtro do catálogo
     reader: null, // { doc, p, html } | { doc, p, loading } | { doc, p, error }
     guardados: null,
-    sugeridas: { lista: [], buscando: false, erro: null, aviso: null }, // fontes sugeridas pelo Claude
+    sugeridas: { lista: [], buscando: false, erro: null, aviso: null }, // fontes sugeridas pela IA
   },
+  /** Uso da IA (feira `ia` e selo do topo): resumo de /api/ia/uso, carregado pelo hooks/useIaUso.js. null = carregando. */
+  iaUso: null,
 };

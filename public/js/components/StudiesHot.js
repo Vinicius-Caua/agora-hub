@@ -29,7 +29,7 @@ const KNOWN_AREAS = new Set(TEMAS.map((t) => t.area));
 /** Chave da seção (tema) de um item, para o idioma (`idioma:estudos-<tema>` nas preferências). */
 export const langKeyOf = (item) => `estudos-${KNOWN_AREAS.has(item.area) ? item.area : 'geral'}`;
 
-export const IA_HELP = 'Para ligar: rode "claude setup-token" no seu terminal, cole o token em CLAUDE_CODE_OAUTH_TOKEN no .env e suba o container ia.';
+export const IA_HELP = 'Para ligar: crie uma chave em aistudio.google.com/apikey, cole em GEMINI_API_KEY no .env e rode "docker compose up -d --build ia app".';
 
 export const ABAS = [
   { id: 'perfil', nome: 'Para você' },
@@ -56,7 +56,7 @@ export function groupByTema(cards = []) {
 
 function StudyButton({ ia, open }) {
   if (!ia?.pronto) {
-    const why = esc(`${ia?.motivo || 'IA indisponível.'} ${ia?.motivo?.includes('setup-token') ? '' : IA_HELP}`.trim());
+    const why = esc(`${ia?.motivo || 'IA indisponível.'} ${ia?.motivo?.includes('GEMINI_API_KEY') ? '' : IA_HELP}`.trim());
     return `<span class="est-disabled" title="${why}"><button class="btn small primary" disabled>${ICON.read}Estudar isto</button></span>`;
   }
   return `<button class="btn small ${open ? '' : 'primary'}" data-act="est-study" aria-expanded="${open}">${open ? `${ICON.up}Fechar lição` : `${ICON.read}Estudar isto`}</button>`;
@@ -99,7 +99,7 @@ export function StudyCard({ item, uid, ia, open, lesson, fetching, lang = 'pt', 
     <div class="card-main">
       <h3 class="card-title"><a href="${esc(safeHref(item.link))}" target="_blank" rel="noopener">${esc(displayTitle(item, lang))}</a>${LangPill(badge)}</h3>
       ${when(summary, () => `<p class="card-summary">${esc(summary)}</p>`)}
-      ${when(item.resumo3, () => `<p class="est-resumo3"><span class="est-claude">Resumo do Claude</span>${esc(item.resumo3)}</p>`)}
+      ${when(item.resumo3, () => `<p class="est-resumo3"><span class="est-claude">Resumo da IA</span>${esc(item.resumo3)}</p>`)}
       <div class="card-meta">
         <time datetime="${item.publishedAt}" title="${fullDate(item.publishedAt)}">${timeAgo(item.publishedAt)}</time>
       </div>
@@ -224,7 +224,7 @@ function Header({ estudos }) {
   const { meta, ia, items } = estudos;
   const note = progressNote(estudos);
   const last = meta?.lastFetchAt ? `atualizado ${timeAgo(meta.lastFetchAt)}` : 'primeira coleta em andamento';
-  const iaNote = ia?.pronto ? 'Claude pronto para gerar lições' : `Lições desligadas: ${esc(ia?.motivo || 'verificando a IA…')}`;
+  const iaNote = ia?.pronto ? 'IA pronta para gerar lições' : `Lições desligadas: ${esc(ia?.motivo || 'verificando a IA…')}`;
   return `
   <header class="est-head">
     <div>

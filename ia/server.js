@@ -1,22 +1,37 @@
 /*
- * Container `ia`: gera lições de estudo com o Claude Code em modo -p (assinatura, não API).
- *   GET  /status  -> { pronto, motivo?, versao? }
+ * Container `ia`: lições de estudo, curadoria e descoberta de fontes com a API do Gemini (Google AI Studio).
+ *   GET  /status  -> { pronto, motivo?, versao?, busca }
  *   POST /licao   { titulo, link, resumo, fonte, tema, trechosDoc? } -> lição (JSON do esquema abaixo)
  *   POST /curar   { itens: [{ id, titulo, resumo, fonte, tema }] (até 20) } -> { itens: [{ id, resumo3, nota0a10 }] }
  *   POST /descobrir-fontes { temas, existentes: [url] } -> { fontes: [{ nome, url, tema, familia, motivo }] }
- * Sem dependências. Porta 5000 (PORT muda).
+ * Toda resposta de POST leva o cabeçalho X-IA-Uso: JSON (com encodeURIComponent) de uma lista com cada
+ * chamada feita ao Gemini, com modelo, tokens, buscas e erro. O app soma isso no painel de uso.
+ * Sem dependências (fetch do Node 22). Porta 5000 (PORT muda).
  *
- * Autenticação: CLAUDE_CODE_OAUTH_TOKEN (de `claude setup-token`). ANTHROPIC_API_KEY é removida do
- * ambiente do processo filho de propósito: em -p ela tem precedência e cobraria pela API.
- * IA_LOCAL_AUTH=1 considera pronto sem o token (teste fora do Docker, com o claude já logado).
+ * Configuração (variáveis de ambiente):
+ *   GEMINI_API_KEY      chave do Google AI Studio. Vai no cabeçalho x-goog-api-key, nunca na URL.
+ *   GEMINI_MODELO       lição e descoberta (padrão gemini-3.6-flash)
+ *   GEMINI_MODELO_RESERVA  lição e descoberta quando o principal está sobrecarregado (503), sem cota (429) ou passa
+ *                       de IA_TIMEOUT_PRINCIPAL_MS (padrão 200 s); padrão gemini-3.5-flash-lite. Vazio desliga.
+ *   GEMINI_MODELO_LEVE  curadoria, sem ferramentas (padrão gemini-3.5-flash-lite)
+ *   GEMINI_BUSCA=1      liga a Busca Google nas lições e na descoberta. No plano gratuito ela não existe;
+ *                       no pago, cada busca é cobrada à parte. Sem ela, o Gemini ainda lê os links (contexto de URL).
+ *   GEMINI_URL          outro endereço da API (só para os testes)
  */
-import { spawn } from 'node:child_process';
 import http from 'node:http';
 
 const PORT = Number(process.env.PORT || 5000);
 const TIMEOUT_MS = Number(process.env.IA_TIMEOUT_MS || 300000);
-const CLAUDE = process.env.CLAUDE_BIN || 'claude';
+const API = (process.env.GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+const KEY = process.env.GEMINI_API_KEY || '';
+const MODELO = process.env.GEMINI_MODELO || 'gemini-3.6-flash';
+const RESERVA = process.env.GEMINI_MODELO_RESERVA ?? 'gemini-3.5-flash-lite';
+const PRINCIPAL_MS = Number(process.env.IA_TIMEOUT_PRINCIPAL_MS || 200000); // o resto dos 300 s fica para a reserva
+const MODELO_LEVE = process.env.GEMINI_MODELO_LEVE || 'gemini-3.5-flash-lite';
+const BUSCA = process.env.GEMINI_BUSCA === '1';
 const MAX_BODY = 128 * 1024;
+const RETRY_MAX_MS = 30000; // espera maior que isso (cota do dia acabou) não vale a pena: falha já
+const TRANSIENT = new Set([429, 500, 503, 504]);
 
 const str = { type: 'string' };
 const SCHEMA = {
@@ -67,13 +82,17 @@ const SCHEMA = {
   },
 };
 
+const PESQUISA = BUSCA
+  ? 'Primeiro leia o link do post. Se precisar, complemente com a Busca Google em documentação oficial, RFCs, livros e autores reconhecidos.'
+  : 'Primeiro leia o link do post. Para completar, use o que você sabe de documentação oficial, RFCs, livros e autores reconhecidos, sem inventar links.';
+
 const MENTOR = `Você é um mentor sênior de engenharia de software ensinando um desenvolvedor júnior: o Vinicius.
 Ele trabalha no dia a dia com PHP 7.1 (código legado, sem os recursos do PHP 8) e quer se especializar em arquitetura de software.
 
 Como ensinar:
 - Primeiro a teoria (o conceito, com as palavras certas e sem enrolação), depois a prática (exemplo de código e passo a passo).
 - Ligue tudo à realidade dele: PHP 7.1 em produção, sistemas legados, decisões de arquitetura. Se o assunto for de outra stack, mostre o paralelo com PHP ou com arquitetura.
-- Use fontes confiáveis. Primeiro use WebFetch no link do post. Se precisar, complemente com WebSearch em documentação oficial, RFCs, livros e autores reconhecidos. Liste em "fontes" só o que você realmente consultou.
+- Use fontes confiáveis. ${PESQUISA} Liste em "fontes" só o que você realmente consultou, com a URL da própria página (nunca um link de redirecionamento da busca).
 - Escreva tudo em português do Brasil (termos técnicos consagrados podem ficar em inglês). O código pode ter identificadores em inglês.
 - Seja honesto: se o post for raso, só um anúncio ou uma discussão sem conteúdo, diga isso no conceito e ensine o tema de fundo que vale a pena aprender a partir dele.
 - O exemplo de código deve rodar em PHP 7.1 quando for PHP. Exercício com dicas progressivas (da mais sutil para a mais direta) e solução completa.
@@ -104,7 +123,7 @@ const CURAR_SCHEMA = {
   },
 };
 
-// Mesmos conjuntos de src/application/source-discovery.js (o app valida de novo: Claude é remoto)
+// Mesmos conjuntos de src/application/source-discovery.js (o app valida de novo: a IA é remota)
 const TEMAS = ['php', 'arquitetura', 'ia', 'azure', 'seguranca', 'web', 'dados', 'devops', 'carreira', 'geral'];
 const FAMILIAS = ['azure', 'comunidade', 'docs-oficiais', 'engenharia', 'ferramentas', 'gov-seguranca', 'ia', 'padroes-pesquisa', 'pt-br', 'video'];
 
@@ -137,8 +156,9 @@ Para cada item: escreva "resumo3" em português do Brasil, em até 3 linhas curt
 Use só o título e o resumo recebidos, sem inventar fatos. Devolva todos os ids recebidos, sem mudar o id. Responda só com o JSON do esquema.`;
 
 const DESCOBRIDOR = `Você ajuda o Vinicius (PHP 7.1 legado, Laravel 5.6, arquitetura de software) a achar boas fontes de leitura para o Radar dele.
-Use WebSearch e confira com WebFetch. Proponha de 3 a 6 fontes com feed RSS/Atom (ou feed de canal do YouTube) público e gratuito, ativo e em temas do pedido.
-Nada de fonte só para assinantes (paywall) nem de pirataria. Não repita nenhuma URL da lista "existentes". "url" é o endereço do próprio feed.
+${BUSCA ? 'Use a Busca Google para achar candidatos.' : 'Proponha fontes que você conhece bem e que continuam ativas.'} O app confere cada feed antes de mostrar, então não invente endereço.
+Proponha de 3 a 6 fontes com feed RSS/Atom (ou feed de canal do YouTube) público e gratuito, ativo e em temas do pedido.
+Nada de fonte só para assinantes (paywall) nem de pirataria. Não repita nenhuma URL da lista "existentes". "url" é o endereço do próprio feed (nunca um link de redirecionamento da busca).
 "tema" e "familia" só podem ser valores do esquema; "idioma" é o idioma do feed (pt ou en). "motivo" em português, uma frase. Responda só com o JSON do esquema.`;
 
 const lessonPrompt = ({ titulo, link, resumo, fonte, tema, trechosDoc }) => {
@@ -154,115 +174,221 @@ Tema: ${tema || 'geral'}
 Link: ${link}
 Resumo do feed: ${resumo || '(sem resumo)'}${bloco}
 
-Leia o link com WebFetch antes de tudo. Responda só com o JSON do esquema.`;
+Leia o link antes de tudo. Responda só com o JSON do esquema.`;
 };
 
 const curarPrompt = (itens) => `Itens do Radar para curar:\n${JSON.stringify(itens.map((i) => ({ id: i.id, titulo: i.titulo, resumo: String(i.resumo || '').slice(0, 450), fonte: i.fonte, tema: i.tema })))}\n\nResponda só com o JSON do esquema.`;
 
 const descobrirPrompt = ({ temas, existentes }) => `Temas de interesse: ${(temas || []).join(', ') || 'geral'}.\nExistentes (não repita): ${JSON.stringify(existentes || [])}\n\nResponda só com o JSON do esquema.`;
 
-/* ------------------------------- processos ------------------------------- */
+/* --------------------------------- Gemini --------------------------------- */
 
-/** Ambiente do filho sem a chave da API (para nunca cobrar pela API em vez da assinatura). */
-function childEnv() {
-  const env = { ...process.env };
-  delete env.ANTHROPIC_API_KEY;
-  return env;
+// Leitura de URL é gratuita; a Busca Google só com GEMINI_BUSCA=1 (não existe no plano gratuito).
+const WEB_TOOLS = [{ url_context: {} }, ...(BUSCA ? [{ google_search: {} }] : [])];
+
+// Combinações (modelo + ferramentas) em que a API recusou o esquema JSON: dali em diante o esquema vai no texto.
+const semEsquema = new Set();
+const esquemaKey = (model, tools) => `${model}|${tools.length}`;
+const RECUSA_ESQUEMA = /schema|json|mime|tool|response/i;
+
+const wait = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => (clearTimeout(t), reject(signal.reason)), { once: true });
+  });
+
+function payload({ prompt, system, schema, tools, comEsquema }) {
+  const instrucao = comEsquema ? system : `${system}\n\nResponda só com um objeto JSON válido neste esquema, sem texto fora dele:\n${JSON.stringify(schema)}`;
+  return {
+    systemInstruction: { parts: [{ text: instrucao }] },
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    ...(tools.length ? { tools } : {}),
+    ...(comEsquema ? { generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } } : {}),
+  };
+}
+
+/** "RetryInfo" do erro (ex.: "13s") em ms; null quando não veio. */
+function retryDelayMs(data) {
+  const info = (data.error?.details || []).find((d) => d.retryDelay);
+  const s = parseFloat(info?.retryDelay);
+  return Number.isFinite(s) ? Math.ceil(s * 1000) : null;
+}
+
+function apiError(status, data) {
+  const kind = data.error?.status ? ` ${data.error.status}` : '';
+  const err = new Error(`Gemini respondeu ${status}${kind}: ${String(data.error?.message || 'sem detalhe').slice(0, 300)}`);
+  err.status = status;
+  err.retryMs = retryDelayMs(data);
+  return err;
+}
+
+/** Registro de uma chamada para o cabeçalho X-IA-Uso (o app soma no painel de uso). */
+function usageRecord({ model, tipo, started, status, data, err }) {
+  const u = data?.usageMetadata || {};
+  const record = {
+    em: new Date(started).toISOString(),
+    modelo: model,
+    tipo,
+    ok: !err,
+    status,
+    ms: Date.now() - started,
+    entrada: u.promptTokenCount || 0,
+    saida: u.candidatesTokenCount || 0,
+    pensamento: u.thoughtsTokenCount || 0,
+    ferramenta: u.toolUsePromptTokenCount || 0,
+    buscas: data?.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length || 0,
+  };
+  return err ? { ...record, erro: err.message.slice(0, 300), ...(status === 429 ? { cota: true } : {}) } : record;
+}
+
+/** Uma chamada ao generateContent. Registra o uso (deu certo ou não) em `uso`. */
+async function callGemini(model, body, { signal, uso, tipo }) {
+  const started = Date.now();
+  let status = 0;
+  try {
+    const res = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
+      body: JSON.stringify(body),
+      signal,
+    });
+    status = res.status;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw apiError(res.status, data);
+    uso.push(usageRecord({ model, tipo, started, status, data }));
+    return data;
+  } catch (err) {
+    // o cliente que desistiu não lê o uso; o tempo esgotado sim (o Google pode cobrar a chamada interrompida)
+    if (!signal.aborted || signal.reason?.name === 'TimeoutError') uso.push(usageRecord({ model, tipo, started, status, err }));
+    if (!signal.aborted) console.log(`[ia] ${tipo} · ${model}: ${err.message} (${Math.round((Date.now() - started) / 1000)} s)`);
+    throw err;
+  }
 }
 
 /**
- * Roda o claude com args (nunca shell). Mata o filho no tempo esgotado ou quando `signal` aborta
- * (o cliente desistiu: sem isso, um reinício do app faz a fila pedir a mesma lição Sonnet duas vezes).
+ * 429 e 5xx tentam de novo (ctx.attempts, padrão 3), respeitando o retryDelay da API (até 30 s).
+ * Chamada que falha também conta na cota do dia (RPD): o modelo com reserva tenta uma vez só.
  */
-function run(args, timeoutMs, signal) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(CLAUDE, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    let err = '';
-    const stop = (message) => {
-      child.kill('SIGKILL');
-      reject(new Error(message));
-    };
-    const timer = setTimeout(() => stop(`o Claude passou de ${Math.round(timeoutMs / 1000)} s e foi interrompido`), timeoutMs);
-    const onAbort = () => {
-      clearTimeout(timer);
-      stop('o cliente desistiu do pedido');
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (err += d));
-    child.on('error', (e) => {
-      clearTimeout(timer);
-      reject(new Error(`não foi possível iniciar o claude (${e.message})`));
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-      resolve({ code, out, err });
-    });
-  });
-}
-
-let version = null;
-async function checkVersion() {
-  try {
-    const { code, out } = await run(['--version'], 20000);
-    version = code === 0 ? out.trim() : null;
-  } catch {
-    version = null;
+async function callWithRetry(model, body, ctx) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await callGemini(model, body, ctx);
+    } catch (err) {
+      const delay = err.retryMs ?? 2000 * 2 ** attempt;
+      if (!TRANSIENT.has(err.status) || attempt >= (ctx.attempts ?? 3) || delay > RETRY_MAX_MS) throw err;
+      await wait(delay, ctx.signal);
+    }
   }
 }
+
+/** Com esquema JSON na API; se ela recusar o esquema (ex.: junto das ferramentas), pede o JSON no texto. */
+async function generate({ prompt, system, schema, model, tools }, ctx) {
+  const key = esquemaKey(model, tools);
+  if (semEsquema.has(key)) return callWithRetry(model, payload({ prompt, system, schema, tools, comEsquema: false }), ctx);
+  try {
+    return await callWithRetry(model, payload({ prompt, system, schema, tools, comEsquema: true }), ctx);
+  } catch (err) {
+    if (err.status !== 400 || !RECUSA_ESQUEMA.test(err.message)) throw err;
+    semEsquema.add(key);
+    console.log(`[ia] ${model} recusou o esquema JSON (${err.message}); segue com o JSON pedido no texto`);
+    return callWithRetry(model, payload({ prompt, system, schema, tools, comEsquema: false }), ctx);
+  }
+}
+
+/** Texto da resposta, sem as partes de raciocínio. */
+function answerText(data) {
+  const cand = data.candidates?.[0];
+  if (!cand) throw new Error(`o Gemini não respondeu (${data.promptFeedback?.blockReason || 'sem candidato'})`);
+  if (cand.finishReason === 'MAX_TOKENS') throw new Error('a resposta passou do limite de tokens e veio cortada');
+  const text = (cand.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+  if (!text) throw new Error(`o Gemini terminou sem texto (${cand.finishReason || '?'})`);
+  return text;
+}
+
+/** JSON da resposta, com ou sem cerca ```json e texto em volta. */
+function parseJson(text) {
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+}
+
+function checkRequired(data, schema) {
+  const missing = schema.required.filter((k) => !Object.hasOwn(data, k));
+  if (missing.length) throw new Error(`faltam campos no JSON: ${missing.join(', ')}`);
+  return data;
+}
+
+function reason(err, timeoutMs) {
+  if (err?.name === 'TimeoutError') return `o Gemini passou de ${Math.round(timeoutMs / 1000)} s e o pedido foi cancelado`;
+  if (err?.name === 'AbortError') return 'o cliente desistiu do pedido';
+  if (err instanceof SyntaxError) return `JSON inválido (${err.message})`;
+  return err?.message || String(err);
+}
+
+/** Sobrecarga (5xx), sem cota (429, que é por modelo) ou tempo do principal esgotado: vale tentar a reserva. */
+const tryReserve = (err) => err?.name === 'TimeoutError' || TRANSIENT.has(err?.status);
+
+/** Uma geração com saída estruturada, no primeiro modelo da lista que responder. `tools` vazio = sem ferramentas. */
+async function ask({ prompt, system, schema, models, tools = [], tipo, what, timeoutMs = TIMEOUT_MS, signal, uso }) {
+  const total = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+  let lastErr;
+  for (const [i, model] of models.entries()) {
+    const last = i === models.length - 1;
+    const limit = last ? total : AbortSignal.any([total, AbortSignal.timeout(PRINCIPAL_MS)]);
+    try {
+      const data = await generate({ prompt, system, schema, model, tools }, { signal: limit, uso, tipo, attempts: last ? 3 : 1 });
+      return checkRequired(parseJson(answerText(data)), schema);
+    } catch (err) {
+      lastErr = err;
+      if (last || total.aborted || !tryReserve(err)) break;
+      console.log(`[ia] ${tipo}: ${model} indisponível (${reason(err, PRINCIPAL_MS)}); tentando ${models[i + 1]}`);
+    }
+  }
+  throw new Error(`o Gemini não devolveu ${what} válido: ${reason(lastErr, timeoutMs)}`);
+}
+
+const WEB_MODELS = [...new Set([MODELO, RESERVA].filter(Boolean))];
+const lesson = (body, signal, uso) => ask({ prompt: lessonPrompt(body), system: MENTOR, schema: SCHEMA, models: WEB_MODELS, tools: WEB_TOOLS, tipo: 'licao', what: 'uma lição', signal, uso });
+const curate = (body, signal, uso) => ask({ prompt: curarPrompt(body.itens), system: CURADOR, schema: CURAR_SCHEMA, models: [MODELO_LEVE], tipo: 'curadoria', what: 'uma curadoria', timeoutMs: 80000, signal, uso });
+const discover = (body, signal, uso) => ask({ prompt: descobrirPrompt(body), system: DESCOBRIDOR, schema: DESCOBRIR_SCHEMA, models: WEB_MODELS, tools: WEB_TOOLS, tipo: 'descoberta', what: 'uma lista de fontes', signal, uso });
+
+/* --------------------------------- status --------------------------------- */
+
+let recusa = null; // motivo quando a API recusou a chave ou um modelo na subida
+
+/** GET do modelo: confere chave e nome sem gastar cota de geração. Sem rede, não bloqueia (o erro aparece no uso). */
+async function checkModel(model) {
+  const res = await fetch(`${API}/models/${encodeURIComponent(model)}`, { headers: { 'x-goog-api-key': KEY }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!res || res.ok || res.status === 429 || res.status >= 500) return null;
+  const data = await res.json().catch(() => ({}));
+  const detail = String(data.error?.message || res.status).slice(0, 200);
+  if (res.status === 404) return `O Gemini não conhece o modelo "${model}" (${detail}). Troque GEMINI_MODELO, GEMINI_MODELO_RESERVA ou GEMINI_MODELO_LEVE no .env.`;
+  return `O Gemini recusou a chave (${detail}). Confira GEMINI_API_KEY no .env.`;
+}
+
+async function checkKey() {
+  if (!KEY) return;
+  for (const model of new Set([MODELO, RESERVA, MODELO_LEVE].filter(Boolean))) {
+    recusa = await checkModel(model);
+    if (recusa) return;
+  }
+}
+
+const versao = `Gemini ${MODELO}${RESERVA && RESERVA !== MODELO ? ` (reserva ${RESERVA})` : ''} · ${MODELO_LEVE}${BUSCA ? ' · com Busca Google' : ''}`;
+
+// Qual modelo faz o quê (o painel Uso da IA mostra a cota de cada um com o papel dele)
+const modelos = { principal: MODELO, reserva: RESERVA && RESERVA !== MODELO ? RESERVA : null, leve: MODELO_LEVE };
 
 function status() {
-  const hasAuth = Boolean(process.env.CLAUDE_CODE_OAUTH_TOKEN) || process.env.IA_LOCAL_AUTH === '1';
-  if (!version) return { pronto: false, motivo: 'O Claude Code não respondeu a "claude --version" no container.' };
-  if (!hasAuth)
-    return { pronto: false, motivo: 'Falta o token: rode "claude setup-token" no seu terminal e cole em CLAUDE_CODE_OAUTH_TOKEN no .env.', versao: version };
-  return { pronto: true, versao: version };
+  if (!KEY) return { pronto: false, motivo: 'Falta a chave: crie uma em aistudio.google.com/apikey e cole em GEMINI_API_KEY no .env.', busca: BUSCA, modelos };
+  if (recusa) return { pronto: false, motivo: recusa, versao, busca: BUSCA, modelos };
+  return { pronto: true, versao, busca: BUSCA, modelos };
 }
-
-/** structured_output do resultado; se faltar, tenta o texto de `result` (com ou sem cerca ```json). */
-function parseLesson(stdout) {
-  const data = JSON.parse(stdout);
-  if (data.is_error) throw new Error(data.result || data.subtype || 'erro do Claude');
-  if (data.structured_output) return data.structured_output;
-  const text = String(data.result || '').replace(/^```(?:json)?\s*|\s*```$/g, '');
-  const start = text.indexOf('{');
-  return JSON.parse(text.slice(start, text.lastIndexOf('}') + 1));
-}
-
-/** Uma chamada do claude -p com saída estruturada. `tools` vazio = sem ferramentas (mais barato). */
-async function ask({ prompt, system, schema, model, tools, maxTurns, what, timeoutMs = TIMEOUT_MS, signal }) {
-  const args = [
-    '-p', prompt,
-    '--output-format', 'json',
-    '--model', model,
-    '--tools', tools,
-    ...(tools ? ['--allowedTools', tools] : []),
-    '--permission-mode', 'dontAsk',
-    '--max-turns', String(maxTurns),
-    '--no-session-persistence',
-    '--append-system-prompt', system,
-    '--json-schema', JSON.stringify(schema),
-  ];
-  const { code, out, err } = await run(args, timeoutMs, signal);
-  try {
-    return parseLesson(out);
-  } catch (e) {
-    const detail = (err || out).trim().slice(-300) || e.message;
-    throw new Error(`o Claude terminou (código ${code}) sem ${what} válido: ${detail}`);
-  }
-}
-
-const lesson = (body, signal) => ask({ prompt: lessonPrompt(body), system: MENTOR, schema: SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 12, what: 'uma lição', signal });
-const curate = (itens, signal) => ask({ prompt: curarPrompt(itens), system: CURADOR, schema: CURAR_SCHEMA, model: 'haiku', tools: '', maxTurns: 3, what: 'uma curadoria', timeoutMs: 80000, signal });
-const discover = (body, signal) => ask({ prompt: descobrirPrompt(body), system: DESCOBRIDOR, schema: DESCOBRIR_SCHEMA, model: 'sonnet', tools: 'WebFetch,WebSearch', maxTurns: 15, what: 'uma lista de fontes', signal });
 
 /* --------------------------------- HTTP ---------------------------------- */
 
-const send = (res, status, data) => {
+const send = (res, code, data, uso = []) => {
   if (res.destroyed) return; // o cliente já foi embora
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'X-IA-Uso': encodeURIComponent(JSON.stringify(uso)) });
   res.end(JSON.stringify(data));
 };
 
@@ -297,28 +423,7 @@ function readBody(req) {
   });
 }
 
-async function handleLesson(req, res) {
-  const ready = status();
-  if (!ready.pronto) return send(res, 503, { error: ready.motivo });
-  let body;
-  try {
-    body = await readBody(req);
-  } catch (e) {
-    return send(res, 400, { error: `Pedido inválido: ${e.message}` });
-  }
-  if (!body.titulo || !/^https?:\/\//.test(body.link || '')) return send(res, 400, { error: 'Envie pelo menos { titulo, link } (link http/https).' });
-  const started = Date.now();
-  try {
-    const licao = await lesson(body, abortOnClose(res));
-    console.log(`[ia] lição pronta em ${Math.round((Date.now() - started) / 1000)} s: ${body.titulo}`);
-    send(res, 200, licao);
-  } catch (e) {
-    console.log(`[ia] falhou em ${Math.round((Date.now() - started) / 1000)} s: ${e.message}`);
-    send(res, 502, { error: `Não foi possível gerar a lição: ${e.message}` });
-  }
-}
-
-/** POST genérico: confere o pedido, roda o Claude e devolve o JSON ou { error }. */
+/** POST genérico: confere o pedido, chama o Gemini e devolve o JSON ou { error }, sempre com o uso. */
 async function handleAsk(req, res, { check, work, label, fail }) {
   const ready = status();
   if (!ready.pronto) return send(res, 503, { error: ready.motivo });
@@ -331,21 +436,31 @@ async function handleAsk(req, res, { check, work, label, fail }) {
   const invalid = check(body);
   if (invalid) return send(res, 400, { error: invalid });
   const started = Date.now();
+  const uso = [];
+  const secs = () => Math.round((Date.now() - started) / 1000);
   try {
-    const data = await work(body, abortOnClose(res));
-    console.log(`[ia] ${label} em ${Math.round((Date.now() - started) / 1000)} s`);
-    send(res, 200, data);
+    const data = await work(body, abortOnClose(res), uso);
+    console.log(`[ia] ${label(body)} em ${secs()} s`);
+    send(res, 200, data, uso);
   } catch (e) {
-    console.log(`[ia] ${label} falhou em ${Math.round((Date.now() - started) / 1000)} s: ${e.message}`);
-    send(res, 502, { error: `${fail}: ${e.message}` });
+    console.log(`[ia] ${label(body)} falhou em ${secs()} s: ${e.message}`);
+    send(res, 502, { error: `${fail}: ${e.message}` }, uso);
   }
 }
+
+const handleLesson = (req, res) =>
+  handleAsk(req, res, {
+    check: (b) => (!b.titulo || !/^https?:\/\//.test(b.link || '') ? 'Envie pelo menos { titulo, link } (link http/https).' : null),
+    work: lesson,
+    label: (b) => `lição: ${b.titulo}`,
+    fail: 'Não foi possível gerar a lição',
+  });
 
 const handleCurate = (req, res) =>
   handleAsk(req, res, {
     check: (b) => (!Array.isArray(b.itens) || !b.itens.length || b.itens.length > 20 ? 'Envie { itens } com 1 a 20 itens.' : null),
-    work: (b, signal) => curate(b.itens, signal),
-    label: 'curadoria',
+    work: curate,
+    label: () => 'curadoria',
     fail: 'Não foi possível curar',
   });
 
@@ -353,7 +468,7 @@ const handleDiscover = (req, res) =>
   handleAsk(req, res, {
     check: (b) => (!Array.isArray(b.temas) || !Array.isArray(b.existentes) ? 'Envie { temas, existentes } (listas).' : null),
     work: discover,
-    label: 'descoberta de fontes',
+    label: () => 'descoberta de fontes',
     fail: 'Não foi possível procurar fontes',
   });
 
@@ -364,8 +479,8 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/descobrir-fontes') return void handleDiscover(req, res);
   send(res, 404, { error: 'Rota não encontrada' });
 });
-server.requestTimeout = 0; // a lição pode levar minutos; o limite é o TIMEOUT_MS do filho
+server.requestTimeout = 0; // a lição pode levar minutos; o limite é o TIMEOUT_MS de cada pedido
 
-checkVersion().then(() => {
-  server.listen(PORT, () => console.log(`[ia] ouvindo na porta ${PORT} (${version || 'claude indisponível'})`));
+checkKey().then(() => {
+  server.listen(PORT, () => console.log(`[ia] ouvindo na porta ${PORT} (${status().pronto ? versao : status().motivo})`));
 });

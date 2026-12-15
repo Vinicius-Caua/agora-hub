@@ -1,5 +1,6 @@
 /* Desenha a interface a partir do estado. Só lê o estado; quem muda são os hooks. */
 import { Card } from '../components/Card.js';
+import { AiUsageChip, alertLevel } from '../components/AiUsage.js';
 import { PARTS } from '../components/Library.js';
 import { Dateline } from '../components/Dateline.js';
 import { ListenButton, listenLabel } from '../components/ListenButton.js';
@@ -163,7 +164,7 @@ function drawView(feira, el, force = false) {
   const sub = state.subs[feira.id];
   if (!feira.view || (!force && el.dataset.sub === String(sub))) return;
   el.dataset.sub = String(sub);
-  keepingFocus(el, () => (el.innerHTML = feira.view({ sub, estudos: estudosProps(), biblioteca: state.biblioteca })));
+  keepingFocus(el, () => (el.innerHTML = feira.view({ sub, estudos: estudosProps(), biblioteca: state.biblioteca, iaUso: state.iaUso })));
 }
 
 /**
@@ -190,6 +191,20 @@ export function renderEstudos() {
   const el = feiraEl(feira);
   if (el.hidden) return void delete el.dataset.sub;
   if (el.dataset.sub === 'biblioteca') return renderBiblioteca(['bib-fontes']); // só as fontes dependem do feed: a busca não perde o foco
+  drawView(feira, el, true);
+}
+
+/** Uso da IA: o selo IA-HOJE do topo sempre; o painel só se estiver aberto (escondido, desenha ao abrir). */
+export function renderIaUso() {
+  const chip = $('#ia-chip');
+  if (chip) {
+    chip.innerHTML = AiUsageChip(state.iaUso);
+    chip.hidden = !chip.innerHTML;
+    chip.dataset.nivel = alertLevel(state.iaUso);
+  }
+  const feira = FEIRAS.find((f) => f.id === 'ia');
+  const el = feiraEl(feira);
+  if (el.hidden) return void delete el.dataset.sub;
   drawView(feira, el, true);
 }
 

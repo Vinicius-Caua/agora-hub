@@ -203,7 +203,7 @@ export function useLibrary({ router, navigation }) {
     try {
       const res = await api.fontesBuscar();
       sug.lista = res.sugeridas;
-      sug.aviso = res.adicionadas ? null : 'O Claude não achou fontes novas que o app conseguisse ler.';
+      sug.aviso = res.adicionadas ? null : 'A IA não achou fontes novas que o app conseguisse ler.';
     } catch (e) {
       sug.erro = `Não foi possível procurar fontes: ${e.message}`;
     }

@@ -173,7 +173,7 @@ const FonteRow = (f) => {
   return `<tr class="${bad ? 'err' : ''}"><td>${esc(f.nome)}</td><td>${esc(f.familia || f.tipo || '')}</td><td>${sourceInfo(f)}</td><td>${esc(last)}</td><td>${f.intervalMin ? `${f.intervalMin} min` : '—'}</td></tr>`;
 };
 
-/* Sugeridas pelo Claude: tudo que vem dele é texto remoto, escapado com esc. */
+/* Sugeridas pela IA: tudo que vem dele é texto remoto, escapado com esc. */
 const Sugerida = (s) => `
   <li class="bib-sugerida" data-id="${esc(s.id)}">
     <div>
@@ -199,10 +199,10 @@ export function Sugeridas({ ia, sugeridas }) {
   const { lista = [], buscando = false, erro = null, aviso = null } = sugeridas || {};
   return `
   <div class="bib-sugeridas bib-body">
-    <div class="bib-sugeridas-head"><h3 class="bib-sub">Sugeridas pelo Claude</h3>${BuscarFontes({ ia, buscando })}</div>
+    <div class="bib-sugeridas-head"><h3 class="bib-sub">Sugeridas pela IA</h3>${BuscarFontes({ ia, buscando })}</div>
     ${when(erro, () => `<p class="bib-erro" role="alert">${esc(erro)}</p>`)}
     ${when(aviso && !erro, () => `<p class="bib-hint">${esc(aviso)}</p>`)}
-    ${lista.length ? `<ul class="bib-list">${lista.map(Sugerida).join('')}</ul>` : `<p class="bib-hint">${buscando ? 'O Claude está procurando e o app confere cada feed. Pode levar alguns minutos.' : 'Nenhuma sugestão pendente. A busca roda sozinha uma vez por semana.'}</p>`}
+    ${lista.length ? `<ul class="bib-list">${lista.map(Sugerida).join('')}</ul>` : `<p class="bib-hint">${buscando ? 'A IA está procurando e o app confere cada feed. Pode levar alguns minutos.' : 'Nenhuma sugestão pendente. A busca roda sozinha uma vez por semana.'}</p>`}
   </div>`;
 }
 

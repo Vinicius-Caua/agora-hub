@@ -4,7 +4,7 @@ import { hashId, normalizeLink } from '../domain/link.js';
 
 const WEEK = 7 * 24 * 3600000;
 const MAX_SUGGESTED = 30;
-/** Conjuntos do catálogo (config/estudos-fontes.json): o que o Claude inventar fora deles cai no padrão. */
+/** Conjuntos do catálogo (config/estudos-fontes.json): o que a IA inventar fora deles cai no padrão. */
 export const TEMAS = ['php', 'arquitetura', 'ia', 'azure', 'seguranca', 'web', 'dados', 'devops', 'carreira', 'geral'];
 export const FAMILIAS = ['azure', 'comunidade', 'docs-oficiais', 'engenharia', 'ferramentas', 'gov-seguranca', 'ia', 'padroes-pesquisa', 'pt-br', 'video'];
 const oneOf = (v, set, fallback) => (set.includes(v) ? v : fallback);
@@ -22,7 +22,7 @@ const hostOf = (url) => {
 };
 
 /**
- * O app vai buscar a URL que o Claude sugeriu: nunca na rede local nem nos outros containers.
+ * O app vai buscar a URL que a IA sugeriu: nunca na rede local nem nos outros containers.
  * Recusa localhost, IP privado/loopback/link-local, IPv6 literal e nome sem ponto (serviço do Docker).
  */
 export function isPublicHost(url, allowed = []) {
@@ -42,12 +42,12 @@ function readJson(file, fallback) {
 }
 
 /**
- * Descobridor de fontes: o Claude propõe feeds nos temas do catálogo; o app valida cada um com o leitor
+ * Descobridor de fontes: a IA propõe feeds nos temas do catálogo; o app valida cada um com o leitor
  * (precisa ler pelo menos 1 item) e guarda em fontes-sugeridas.json. Aprovar move para fontes-extras.json
  * (o catálogo do Radar já as junta); recusar remove e lembra a URL para não sugerir de novo.
  * `readSource(fonte)` é o leitor por tipo; `catalog()` as fontes atuais (com as extras).
  * `allowHosts`: exceções à regra de host público (só os testes usam, com o servidor falso em 127.0.0.1).
- * `auto` (IA_DESCOBERTA, desligada por padrão): sem ela, só o botão "Procurar fontes novas" chama o Claude.
+ * `auto` (IA_DESCOBERTA, desligada por padrão): sem ela, só o botão "Procurar fontes novas" chama a IA.
  */
 export function createSourceDiscovery({ ia, readSource, catalog, dir, auto = false, allowHosts = [], now = Date.now, log = console.log }) {
   const sugeridasFile = path.join(dir, 'fontes-sugeridas.json');
@@ -101,7 +101,7 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, auto = fal
     return { adicionadas: added.length };
   }
 
-  /** Procura agora; erro do Claude sobe (o botão mostra). Uma busca por vez. */
+  /** Procura agora; erro da IA sobe (o botão mostra). Uma busca por vez. */
   function discover() {
     current ||= work().finally(() => (current = null));
     return current;
@@ -125,7 +125,7 @@ export function createSourceDiscovery({ ia, readSource, catalog, dir, auto = fal
     const s = data.sugeridas.find((x) => x.id === id);
     if (!s) return null;
     const extras = readJson(extrasFile, { fontes: [] });
-    const fonte = { id: s.id, nome: s.nome, familia: s.familia, tema: s.tema, tipo: 'rss', url: s.url, idioma: s.idioma || 'en', origem: 'claude' };
+    const fonte = { id: s.id, nome: s.nome, familia: s.familia, tema: s.tema, tipo: 'rss', url: s.url, idioma: s.idioma || 'en', origem: 'ia' };
     fs.writeFileSync(extrasFile, JSON.stringify({ ...extras, fontes: [...(extras.fontes || []).filter((f) => f.id !== s.id), fonte] }, null, 2));
     data.sugeridas = data.sugeridas.filter((x) => x.id !== id);
     save(data);

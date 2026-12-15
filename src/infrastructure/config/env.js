@@ -30,10 +30,10 @@ export const config = {
   // Cotações do topo (Yahoo Finance; deixe vazio para desligar) e por quantos minutos guardar
   cotacoesUrl: serviceUrl(env.COTACOES_URL, 'https://query1.finance.yahoo.com'),
   cotacoesCacheMin: num(env.COTACOES_CACHE_MIN, 2),
-  // Claude (container `ia`) para as lições da Feira de Estudos (deixe vazio para desligar)
+  // IA (container `ia`, API do Gemini) para lições, curadoria e descoberta da Feira de Estudos (IA_URL vazio desliga)
   iaCuradoria: env.IA_CURADORIA === undefined || !['', '0'].includes(env.IA_CURADORIA.trim()), // desliga só a curadoria automática
   iaCuradoriaMaxDia: num(env.IA_CURADORIA_MAX_DIA, 8), // chamadas do curador por dia (lotes de até 20 itens)
-  iaCuradoriaLoteMin: num(env.IA_CURADORIA_LOTE_MIN, 5), // espera juntar isso (ou 12 h) antes de chamar o Claude
+  iaCuradoriaLoteMin: num(env.IA_CURADORIA_LOTE_MIN, 5), // espera juntar isso (ou 12 h) antes de chamar a IA
   iaDescoberta: flag(env.IA_DESCOBERTA, false), // descoberta semanal automática; desligada, só o botão "Procurar fontes novas"
   // Hosts locais aceitos nas sugestões de fonte (só para os testes; o padrão recusa rede local e containers)
   descobertaHostsPermitidos: (env.DESCOBERTA_HOSTS_PERMITIDOS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
@@ -41,6 +41,7 @@ export const config = {
   // Feira de Estudos: fontes próprias e dias guardados (o intervalo é de cada fonte, no catálogo)
   estudosFontesFile: env.ESTUDOS_FONTES_FILE || path.join(ROOT, 'config', 'estudos-fontes.json'),
   perfilFile: env.PERFIL_FILE || path.join(ROOT, 'config', 'perfil.json'),
+  iaFile: env.IA_FILE || path.join(ROOT, 'config', 'ia.json'), // preços e limites do painel Uso da IA
   estudosRetentionDays: num(env.ESTUDOS_RETENTION_DAYS, 14),
   // Biblioteca (DevDocs offline). BIBLIOTECA_PRESELECAO: lista separada por vírgula; vazia desliga o download automático
   devdocsUrl: serviceUrl(env.DEVDOCS_URL, 'https://devdocs.io'),

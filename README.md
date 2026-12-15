@@ -34,12 +34,12 @@ O que está quente em tecnologia, de **163 fontes** (documentação oficial, blo
 - **Ritmo por fonte:** cada fonte tem o seu intervalo (60 min por padrão, 120 no Reddit, mais espaçado nas de documentação, arXiv e Stack Overflow). Uma fonte lenta ou fora do ar não trava as outras, e ao reiniciar só as que estão vencidas são coletadas. O botão **Atualizar** força todas, menos o Reddit buscado há menos de 30 min e quem ainda está limitado pelo site.
 - **Para você / Mais recentes:** *Para você* ordena pela relevância calculada a partir do seu perfil (`config/perfil.json`), do peso da fonte e de quantas fontes contam a mesma história; a nota perde metade a cada 3 dias. *Mais recentes* ordena por data.
 - **Mesma história, um card:** itens de fontes diferentes sobre o mesmo assunto viram um card só, com "também em…".
-- **Estudar isto:** pede uma lição ao Claude. Os pedidos entram numa fila (uma lição por vez), a tela mostra a posição, e a fila sobrevive a reinício. A lição pronta fica guardada, e a do mesmo assunto vale para todas as fontes da história. Quando a Biblioteca tem a documentação da tecnologia, a lição recebe até 3 trechos dela e cita a página.
+- **Estudar isto:** pede uma lição à IA (Gemini). Os pedidos entram numa fila (uma lição por vez), a tela mostra a posição, e a fila sobrevive a reinício. A lição pronta fica guardada, e a do mesmo assunto vale para todas as fontes da história. Quando a Biblioteca tem a documentação da tecnologia, a lição recebe até 3 trechos dela e cita a página.
   - **Quiz:** 5 perguntas para pensar, não para reconhecer a resposta. Pelo menos 2 leem um trecho de código (o que acontece, onde está o bug) e 1 é um cenário do seu dia a dia com trade-off. As opções erradas são erros que um júnior comete de verdade. Depois de responder, cada opção explica por que está certa ou onde erra.
-  - **Gerar de novo:** descarta a lição guardada e pede outra ao Claude (usa a cota). Serve para as lições antigas, com o quiz mais fácil de 3 perguntas.
+  - **Gerar de novo:** descarta a lição guardada e pede outra à IA (usa a cota). Serve para as lições antigas, com o quiz mais fácil de 3 perguntas.
 - **Temas (EST-TEMAS):** leva à seção do tema; na aba Para você, troca antes para Mais recentes. A lista de fontes (EST-FONTES) rola dentro da caixa.
 - **Usar no trampo:** guarda o item com uma nota sua (e o projeto, se quiser). Os itens guardados aparecem na Biblioteca e nunca expiram.
-- **Claude como curador:** no próprio relógio (logo depois da primeira coleta e depois a cada 6 h), resume em 3 linhas, em português, os itens sem resumo do top 40 do *Para você* e dá uma nota de relevância, que entra na ordem. Veja "Claude no hub".
+- **IA como curadora:** no próprio relógio (logo depois da primeira coleta e depois a cada 6 h), resume em 3 linhas, em português, os itens sem resumo do top 40 do *Para você* e dá uma nota de relevância, que entra na ordem. Veja "IA no hub".
 - **Fontes:** o painel mostra quantas fontes estão ok e o erro das que falharam.
 
 ### Biblioteca
@@ -50,7 +50,7 @@ Conhecimento de referência dentro da Ágora, com busca única.
 - **Documentação offline:** documentações completas da [DevDocs](https://devdocs.io), baixadas para a sua máquina, com versões (por exemplo Laravel 5.6 e a mais nova). O gerenciador lista o catálogo e permite baixar e remover (com filtro e progresso do download).
 - **Leitor:** abre a página da documentação dentro da Ágora, e os links internos navegam no próprio leitor.
 - **Guardados:** os itens do Radar marcados com *Usar no trampo*, com a sua nota.
-- **Fontes:** o catálogo que alimenta o Radar e as fontes sugeridas pelo Claude, que você aprova ou recusa.
+- **Fontes:** o catálogo que alimenta o Radar e as fontes sugeridas pela IA, que você aprova ou recusa.
 
 Detalhes de documentações, dados e variáveis estão em "Biblioteca" mais abaixo.
 
@@ -101,12 +101,16 @@ Tudo tem valor padrão. Para mudar, copie `.env.example` para `.env` e edite.
 | `VOZ_URL` | `http://voz:5000` | Voz local (Piper) do leitor em voz alta. Deixe vazio para usar só as vozes do navegador |
 | `COTACOES_URL` | `https://query1.finance.yahoo.com` | Fonte das cotações (Yahoo Finance, sem chave). Deixe vazio para esconder a faixa |
 | `COTACOES_CACHE_MIN` | `2` | Por quantos minutos reaproveitar as cotações antes de consultar de novo |
-| `CLAUDE_CODE_OAUTH_TOKEN` | vazio | Token da sua assinatura do Claude, gerado por `claude setup-token`. Sem ele, o Claude fica desligado e o resto funciona |
-| `IA_URL` | `http://ia:5000` | Container `ia` (Claude). Deixe vazio para desligar lições, curadoria e descoberta de fontes |
+| `GEMINI_API_KEY` | vazio | Chave do Google AI Studio (aistudio.google.com/apikey). Sem ela, a IA fica desligada e o resto funciona |
+| `GEMINI_MODELO` | `gemini-3.6-flash` | Modelo das lições e da descoberta de fontes (lição em 1–3 min) |
+| `GEMINI_MODELO_RESERVA` | `gemini-3.5-flash-lite` | Usado quando o principal está sobrecarregado (503), sem cota (429) ou passa de 200 s. Vazio desliga |
+| `GEMINI_MODELO_LEVE` | `gemini-3.5-flash-lite` | Modelo da curadoria (sem ferramentas, mais barato) |
+| `GEMINI_BUSCA` | `0` | `1` liga a Busca Google nas lições e na descoberta. Não existe no plano gratuito; no pago, 5.000 buscas por mês são grátis e depois são cobradas |
+| `IA_URL` | `http://ia:5000` | Container `ia` (Gemini). Deixe vazio para desligar lições, curadoria e descoberta de fontes |
 | `IA_CURADORIA` | `1` | `0` (ou vazio) desliga só a curadoria automática do Radar, para poupar a cota. Lições e "Procurar fontes novas" continuam |
 | `IA_CURADORIA_MAX_DIA` | `8` | Máximo de chamadas do curador por dia (cada uma resume até 20 itens). O contador e o cooldown ficam em `data/estudos/curadoria.json` |
-| `IA_CURADORIA_LOTE_MIN` | `5` | Itens sem resumo que o curador espera juntar antes de chamar o Claude (ou 12 h do mais antigo) |
-| `IA_DESCOBERTA` | `0` | `1` liga a descoberta semanal automática de fontes. Desligada, só o botão *Procurar fontes novas* chama o Claude |
+| `IA_CURADORIA_LOTE_MIN` | `5` | Itens sem resumo que o curador espera juntar antes de chamar a IA (ou 12 h do mais antigo) |
+| `IA_DESCOBERTA` | `0` | `1` liga a descoberta semanal automática de fontes. Desligada, só o botão *Procurar fontes novas* chama a IA |
 | `ESTUDOS_RETENTION_DAYS` | `14` | Dias de itens do Radar guardados |
 | `BIBLIOTECA_PRESELECAO` | veja "Biblioteca" | Documentações baixadas sozinhas na subida, separadas por vírgula. Vazio desliga o download automático |
 | `DEVDOCS_URL` | `https://devdocs.io` | Catálogo da DevDocs |
@@ -166,7 +170,7 @@ O Radar tem catálogo próprio (as notícias usam `config/fontes.json`). O arqui
 
 O Reddit precisa de `www.reddit.com` (o `old.reddit.com` manda para o login) e o Stack Overflow só funciona pela API (`tipo: stackexchange`), porque o RSS dele responde 403.
 
-As fontes que você aprova a partir das sugestões do Claude ficam em `data/estudos/fontes-extras.json`, no volume de dados, porque `config/` entra no container somente leitura. O Radar junta as duas listas; se um `id` repetir, vale o do `config/`.
+As fontes que você aprova a partir das sugestões da IA ficam em `data/estudos/fontes-extras.json`, no volume de dados, porque `config/` entra no container somente leitura. O Radar junta as duas listas; se um `id` repetir, vale o do `config/`.
 
 ### Perfil do Radar: `config/perfil.json`
 
@@ -174,21 +178,32 @@ Ordena o *Para você*. Relido a cada pedido do Radar, sem reiniciar. `temas` dá
 
 A regra da caixa nos termos: escreva em **minúsculas** para casar com qualquer caixa e sem diferenciar acento (`laravel` casa Laravel e LARAVEL). Um termo com alguma **maiúscula** (`IA`, `Claude`, `Node`, `SOLID`) só casa com essa grafia, o que serve quando a minúscula seria ambígua (`ia` é uma palavra comum em português). Não escreva o mesmo termo nas duas grafias, senão ele conta duas vezes. Plural é outra palavra: liste os dois (`llm`, `llms`).
 
-### Claude no hub
+### IA no hub
 
-O Claude é **opcional** e usa a sua assinatura, não a API. Ele roda no container `ia` (`agora-ia`), que só tem as ferramentas de busca na web e não recebe `ANTHROPIC_API_KEY`. Para ligar:
+A IA é **opcional** e usa a API do Gemini, no container `ia` (`agora-ia`), um HTTP mínimo sem dependências. Para ligar:
 
-1. No seu terminal, fora do Docker, rode uma vez `claude setup-token`.
-2. Cole o token em `CLAUDE_CODE_OAUTH_TOKEN` no `.env` (ele já está no `.gitignore`; nunca faça commit dele).
-3. Rode `docker compose up -d ia app`.
+1. Crie uma chave em https://aistudio.google.com/apikey.
+2. Cole em `GEMINI_API_KEY` no `.env` (ele já está no `.gitignore`; nunca faça commit dela).
+3. Rode `docker compose up -d --build ia app`.
 
-Com ele, o hub faz três coisas:
+A assinatura Google AI Pro (do app Gemini) **não** dá cota de API: a chave usa o plano gratuito do AI Studio, a menos que o projeto dela tenha faturamento. No gratuito não há cobrança; quando a cota acaba, o Gemini recusa (erro 429) até a meia-noite do Pacífico. No gratuito o Google pode usar o que é enviado para melhorar os produtos dele.
 
-- **Lições** ("Estudar isto"), em fila, uma por vez.
-- **Curadoria:** resumo em 3 linhas e nota para os itens sem resumo do top 40 do *Para você*, em lotes de até 20. Relógio próprio: uma volta logo depois da primeira coleta e depois a cada 6 h, nunca a cada coleta. Espera juntar 5 itens (ou 12 h do mais antigo), faz no máximo `IA_CURADORIA_MAX_DIA` chamadas por dia, tenta cada item no máximo 2 vezes (24 h entre elas) e, se o Claude falhar, espera 1 h. Contador e espera sobrevivem ao reinício (`data/estudos/curadoria.json`).
-- **Descoberta de fontes:** o botão *Procurar fontes novas* procura feeds nos temas do catálogo (com `IA_DESCOBERTA=1`, também uma vez por semana, sozinho; o padrão é desligado para poupar a cota). Sugestões com endereço local, IP privado ou nome de container são descartadas; o app confere se cada um lê pelo menos um item e só então propõe. Na Biblioteca, em *Fontes*, você aprova com um clique (a fonte vai para `data/estudos/fontes-extras.json`) ou recusa (não volta a ser sugerida).
+Com ela, o hub faz três coisas:
 
-Tudo isso gasta a cota da sua assinatura. Para poupar, use `IA_CURADORIA=0` (desliga só a curadoria automática; lições e descoberta continuam) ou baixe `IA_CURADORIA_MAX_DIA`. A descoberta automática já nasce desligada (`IA_DESCOBERTA=0`). `IA_URL=` vazio desliga tudo. **Sem o token, o Radar, a Biblioteca, a busca e os guardados funcionam normalmente**; só os botões do Claude ficam apagados, com a explicação de como ligar.
+- **Lições** ("Estudar isto"), em fila, uma por vez. O Gemini lê o link do post (contexto de URL, grátis); a Busca Google só entra com `GEMINI_BUSCA=1`.
+- **Curadoria:** resumo em 3 linhas e nota para os itens sem resumo do top 40 do *Para você*, em lotes de até 20, com o modelo leve. Relógio próprio: uma volta logo depois da primeira coleta e depois a cada 6 h, nunca a cada coleta. Espera juntar 5 itens (ou 12 h do mais antigo), faz no máximo `IA_CURADORIA_MAX_DIA` chamadas por dia, tenta cada item no máximo 2 vezes (24 h entre elas) e, se a IA falhar, espera 1 h. Contador e espera sobrevivem ao reinício (`data/estudos/curadoria.json`).
+- **Descoberta de fontes:** o botão *Procurar fontes novas* pede feeds nos temas do catálogo (com `IA_DESCOBERTA=1`, também uma vez por semana, sozinho; o padrão é desligado para poupar a cota). Sugestões com endereço local, IP privado ou nome de container são descartadas; o app confere se cada um lê pelo menos um item e só então propõe. Na Biblioteca, em *Fontes*, você aprova com um clique (a fonte vai para `data/estudos/fontes-extras.json`) ou recusa (não volta a ser sugerida).
+
+Tudo isso gasta a cota da chave. Para poupar, use `IA_CURADORIA=0` (desliga só a curadoria automática; lições e descoberta continuam) ou baixe `IA_CURADORIA_MAX_DIA`. A descoberta automática já nasce desligada (`IA_DESCOBERTA=0`). `IA_URL=` vazio desliga tudo. **Sem a chave, o Radar, a Biblioteca, a busca e os guardados funcionam normalmente**; só os botões da IA ficam apagados, com a explicação de como ligar.
+
+### Uso da IA (IA-USO)
+
+O selo do topo mostra quanto resta hoje no modelo principal ("IA: restam 17 de 20 hoje", com barrinha) e fica âmbar ou vermelho perto do limite; ele leva à feira **Uso da IA** na lateral. No alto do painel, **Cota de hoje (IA-COTA)** tem uma barra por modelo com o papel dele (lições, reserva, curadoria), quantos pedidos restam, quantos foram usados do limite do dia e o limite por minuto. Abaixo, por modelo: pedidos (com erros e recusas por cota), tokens de entrada (incluindo o que o Gemini leu dos links) e de saída (incluindo o raciocínio), buscas e custo estimado; o total do mês; os últimos 14 dias; e as últimas recusas por cota.
+
+- O dia é o do Pacífico, como a cota diária do Google (zera às 05:00 de Brasília, 04:00 no horário de verão de lá).
+- O Ágora só vê o que ele mesmo pediu. A cota é do projeto da chave e soma seus outros apps: o total de verdade fica em https://aistudio.google.com/usage.
+- Preços e limites em `config/ia.json` (relido a cada consulta). Copie o limite de pedidos por dia (RPD) de https://aistudio.google.com/rate-limit para `limitePedidosDia` de cada modelo: o painel mostra a barra e avisa em 80%. `orcamentoMensalUsd` faz o mesmo com o custo do mês. `plano: "pago"` tira o aviso de que o custo é só estimativa.
+- O uso fica em `data/ia/uso.json` (cerca de 2 meses).
 
 ### Biblioteca
 
@@ -223,7 +238,7 @@ src/
                    Feira de Estudos: Radar, relógio por fonte, fila de lições, guardados, curador,
                    descoberta de fontes, Biblioteca e índice de busca
   infrastructure/  mundo externo: RSS, Stack Exchange, CISA, Readability, LibreTranslate, Piper, Yahoo Finance,
-                   container `ia` (Claude), DevDocs, índice SQLite FTS5, limpeza do HTML da doc, arquivos JSON, config
+                   container `ia` (Gemini), uso da IA, DevDocs, índice SQLite FTS5, limpeza do HTML da doc, arquivos JSON, config
   interface/       HTTP (rotas Express finas, tempo real por SSE) e relógios (edição, ao vivo)
   shared/          utilitários genéricos (pool de concorrência, hora no fuso)
   server.js        composição: cria as peças e liga umas nas outras
@@ -237,7 +252,7 @@ public/js/
   state/feiras.js  registro das feiras (lateral); state/routes.js: rotas por hash, puras
   hooks/useRouter.js  aplica a rota: lateral, voltar/avançar e F5
   components/      pedaços de tela (Card, Reader, Section, LiveList…): recebem dados, devolvem HTML;
-                   StudiesHot (Radar), Lesson e Library (Biblioteca)
+                   StudiesHot (Radar), Lesson, Library (Biblioteca) e AiUsage (Uso da IA)
   hooks/           ações e efeitos (useArticle, useFilters, useLive, useEstudos, useLibrary…): mudam o estado e redesenham
   state/           estado único, seletores puros e idioma por seção
   views/render.js  desenha o estado na tela
@@ -245,9 +260,9 @@ public/js/
   player/          leitor em voz alta (motores Piper e navegador, vozes, frases, barra)
   core/ lib/       DOM, HTML, formatação, preferências e busca
 voz/               container da voz local (Piper + servidor HTTP em Python)
-ia/                container do Claude (Claude Code em modo não interativo atrás de um HTTP mínimo)
-config/            fontes.json, tags.json, filtros.json, cotacoes.json, estudos-fontes.json e perfil.json
-data/              (volume, fora do git) notícias, favoritos, estudos/ e biblioteca/
+ia/                container da IA (API do Gemini atrás de um HTTP mínimo, sem dependências)
+config/            fontes.json, tags.json, filtros.json, cotacoes.json, estudos-fontes.json, perfil.json e ia.json
+data/              (volume, fora do git) notícias, favoritos, estudos/, biblioteca/ e ia/
 ```
 
 ## Testes
@@ -257,6 +272,8 @@ data/              (volume, fora do git) notícias, favoritos, estudos/ e biblio
 - `test/unit/`: domínio, casos de uso (com dependências falsas em memória) e partes puras do front.
 - `test/api.regression.test.js`: sobe o painel de verdade contra um "mundo externo" falso (feeds RSS/Atom, páginas, LibreTranslate, Piper e Yahoo Finance) e confere cada rota da API.
 - `test/e2e.regression.test.js`: abre o painel no Chrome headless (puppeteer-core, usando o Chrome instalado) e testa abas, Tradutor, busca, leitor, favoritos, lidas, cotações, Fontes e PLAYER. Sem Chrome, é pulado; para indicar outro caminho, use `CHROME_PATH`.
+- `test/ia.regression.test.js`: sobe o container `ia` contra uma API do Gemini falsa (esquema JSON, recusa do esquema com ferramentas, 429, resposta cortada, cancelamento).
+- `test/ia-radar.regression.test.js` e `test/ia-uso-ui.regression.test.js`: curadoria, descoberta, lições e o painel Uso da IA contra o `ia` falso.
 
 Os testes de regressão não importam nada de `src/`, então valem para qualquer reorganização interna.
 

@@ -30,7 +30,9 @@ import { createLibrary } from './application/library.js';
 import { createDevdocsClient } from './infrastructure/library/devdocs-client.js';
 import { createSearchIndex } from './infrastructure/library/search-index.js';
 import { sanitizeDoc } from './infrastructure/library/sanitize-doc.js';
-import { createClaudeIaClient } from './infrastructure/ai/claude-ia-client.js';
+import { createIaClient } from './infrastructure/ai/ia-client.js';
+import { createIaUsage } from './application/ia-usage.js';
+import { createIaUsageRepository } from './infrastructure/storage/ia-usage-repository.js';
 import { createStudySources } from './infrastructure/config/study-sources.js';
 import { createCisaKevReader } from './infrastructure/feeds/cisa-kev-reader.js';
 import { createSerialHostFeedReader } from './infrastructure/feeds/serial-host-feed-reader.js';
@@ -117,8 +119,8 @@ const newsroom = createNewsroom({
 // Store, fontes e coleta próprios: estudos e notícias nunca se misturam. Tags e filtros são os mesmos.
 // Radar: cada fonte tem o seu ritmo (study-scheduler.js); tipos rss, stackexchange e cisa-kev.
 
-// Claude é opcional: falha em segundo plano só vai para o log, nunca derruba o app.
-const logBackground = (err) => console.log(`[estudos] tarefa do Claude falhou: ${err?.message || err}`);
+// A IA é opcional: falha em segundo plano só vai para o log, nunca derruba o app.
+const logBackground = (err) => console.log(`[estudos] tarefa da IA falhou: ${err?.message || err}`);
 /** Tarefa disparada sem await: erro (até síncrono) só vai para o log; uma rejeição solta derrubaria o processo. */
 const background = (what, work) =>
   Promise.resolve()
@@ -166,7 +168,11 @@ const radar = createStudyScheduler({
   fontes: readEstudosSources,
   statusOf: (id) => estudosRepo.sourceStatus(id),
 });
-const ia = createClaudeIaClient({ url: config.iaUrl });
+const iaDir = path.join(config.dataDir, 'ia');
+fs.mkdirSync(iaDir, { recursive: true });
+const iaUsageRepo = createIaUsageRepository(iaDir);
+const iaUsage = createIaUsage({ repo: iaUsageRepo, readConfig: configFiles.readIa });
+const ia = createIaClient({ url: config.iaUrl, onUsage: iaUsage.record }); // cada chamada ao Gemini entra no painel Uso da IA
 const curator = createStudyCurator({
   items: studies.ranked,
   repo: estudosRepo,
@@ -211,6 +217,7 @@ const app = createHttpApp({
   lessonQueue,
   savedItems,
   ia,
+  iaUsage,
   library,
 });
 
@@ -249,6 +256,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     estudosRepo.flush();
     filaRepo.flush();
     guardadosRepo.flush();
+    iaUsageRepo.flush();
     process.exit(0);
   });
 }

@@ -7,9 +7,10 @@
  *   subgrupos           [{ id, nome, count?(state), apelidos? }]; vazio = o título da feira é o link;
  *                       apelidos = ids antigos que caem neste subgrupo (#/estudos/em-alta → radar)
  *   pref?               chave da preferência que guarda o último subgrupo aberto
- *   view?(props)        componente que desenha o conteúdo ({ sub, estudos, biblioteca }); sem view = HTML fixo no index.html
+ *   view?(props)        componente que desenha o conteúdo ({ sub, estudos, biblioteca, iaUso }); sem view = HTML fixo no index.html
  *   emBreve?            marca "em breve" na lateral
  */
+import { AiUsage } from '../components/AiUsage.js';
 import { Library } from '../components/Library.js';
 import { StudiesHot } from '../components/StudiesHot.js';
 import { countByRegion } from './selectors.js';
@@ -38,6 +39,13 @@ export const FEIRAS = [
     ],
     // Radar: dados pelo hooks/useEstudos.js; Biblioteca: pelo hooks/useLibrary.js (a view recebe `sub`)
     view: (props) => (props.sub === 'biblioteca' ? Library(props) : StudiesHot(props)),
+  },
+  {
+    id: 'ia',
+    nome: 'Uso da IA',
+    uid: 'IA-USO',
+    subgrupos: [], // o título é o link; dados pelo hooks/useIaUso.js (também alimenta o selo IA-HOJE do topo)
+    view: AiUsage,
   },
 ];
 

@@ -12,7 +12,7 @@ function readOptionalJson(file) {
 }
 
 /** Arquivos editáveis em config/: relidos a cada coleta, sem reiniciar. */
-export function createConfigFiles({ fontesFile, tagsFile, filtrosFile, cotacoesFile, perfilFile, log = console.log }) {
+export function createConfigFiles({ fontesFile, tagsFile, filtrosFile, cotacoesFile, perfilFile, iaFile, log = console.log }) {
   let perfilError = null; // o mesmo erro só é logado uma vez (o perfil é lido a cada pedido do feed)
   /** Perfil inválido não derruba o Radar: avisa uma vez e segue sem pesos (ordem por data e grupo). */
   function readPerfil() {
@@ -27,7 +27,21 @@ export function createConfigFiles({ fontesFile, tagsFile, filtrosFile, cotacoesF
       return {};
     }
   }
+  let iaError = null;
+  /** config/ia.json (preços e limites do painel Uso da IA): inválido, o painel segue sem preços e avisa uma vez. */
+  function readIa() {
+    try {
+      const cfg = iaFile ? readOptionalJson(iaFile) : {};
+      iaError = null;
+      return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
+    } catch (err) {
+      if (iaError !== err.message) log(`[ia] ${iaFile} inválido, painel sem preços: ${err.message}`);
+      iaError = err.message;
+      return {};
+    }
+  }
   return {
+    readIa,
     readSources: () => readJson(fontesFile).fontes.filter((f) => f.ativo !== false),
     readTags: () => readJson(tagsFile),
     readFilters: () => readOptionalJson(filtrosFile),

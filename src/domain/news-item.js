@@ -64,7 +64,7 @@ export function mergeNewsItem(existing, fresh) {
   const merged = { ...existing, ...fresh, firstSeenAt: existing.firstSeenAt, titlePt: existing.titlePt, summaryPt: existing.summaryPt };
   if (existing.title !== fresh.title) {
     delete merged.titlePt;
-    delete merged.resumo3; // curadoria do Claude (resumo3, notaIa) sobrevive à coleta, menos se o título mudou
+    delete merged.resumo3; // curadoria da IA (resumo3, notaIa) sobrevive à coleta, menos se o título mudou
     delete merged.notaIa;
     delete merged.curadoriaTentadaEm;
     delete merged.curadoriaTentativas;

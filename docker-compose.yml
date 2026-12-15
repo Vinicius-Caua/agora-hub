@@ -57,9 +57,14 @@ services:
     container_name: agora-ia
     restart: unless-stopped
     environment:
-      # Só o token da assinatura (claude setup-token). ANTHROPIC_API_KEY de propósito NÃO entra aqui:
-      # em modo -p ela tem precedência e as lições seriam cobradas pela API.
-      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      # Chave do Google AI Studio (aistudio.google.com/apikey). Sem ela, só os botões da IA ficam apagados.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODELO: ${GEMINI_MODELO:-gemini-3.6-flash}
+      # Reserva das lições e da descoberta quando o principal está sobrecarregado ou sem cota (forma "-": vazio desliga)
+      GEMINI_MODELO_RESERVA: ${GEMINI_MODELO_RESERVA-gemini-3.5-flash-lite}
+      GEMINI_MODELO_LEVE: ${GEMINI_MODELO_LEVE:-gemini-3.5-flash-lite}
+      # 1 liga a Busca Google nas lições e na descoberta (não existe no plano gratuito; no pago é cobrada à parte)
+      GEMINI_BUSCA: ${GEMINI_BUSCA:-0}
 
 volumes:
   feira-data:

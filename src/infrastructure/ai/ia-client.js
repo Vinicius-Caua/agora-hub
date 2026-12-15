@@ -1,7 +1,20 @@
-/** Cliente do container `ia` (Claude Code em modo -p). Sem URL, as lições ficam desligadas. */
+/**
+ * Cliente do container `ia` (API do Gemini). Sem URL, as lições ficam desligadas.
+ * `onUsage(registros)` recebe o uso de cada pedido (cabeçalho X-IA-Uso), com sucesso ou com erro.
+ */
 const CURATE_TIMEOUT_MS = 90000; // a curadoria é barata (sem ferramentas): não espera os 300 s da lição
 
-export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
+/** Lista do cabeçalho X-IA-Uso; cabeçalho ausente ou quebrado vira lista vazia (o uso nunca derruba o pedido). */
+export function parseUsageHeader(value) {
+  try {
+    const list = JSON.parse(decodeURIComponent(value || '[]'));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export function createIaClient({ url, timeoutMs = 320000, onUsage = () => {} }) {
   const enabled = Boolean(url);
 
   async function status() {
@@ -22,6 +35,8 @@ export function createClaudeIaClient({ url, timeoutMs = 320000 }) {
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(ms),
     });
+    const usage = parseUsageHeader(res.headers.get('x-ia-uso'));
+    if (usage.length) onUsage(usage);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `IA respondeu ${res.status}`);
     return data;

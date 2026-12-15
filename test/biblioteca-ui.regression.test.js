@@ -115,7 +115,7 @@ describe('Biblioteca na tela', () => {
       await page.fechar();
     }
   });
-  test('Fontes: Procurar fontes novas mostra a sugestão do Claude; o erro fica no controle; Aprovar põe a fonte na tabela', async () => {
+  test('Fontes: Procurar fontes novas mostra a sugestão da IA; o erro fica no controle; Aprovar põe a fonte na tabela', async () => {
     const antes = (await p.api('/api/estudos/feed')).body.meta.fontes.length;
     const page = await abrir();
     try {
@@ -139,11 +139,11 @@ describe('Biblioteca na tela', () => {
     }
   });
 
-  test('Radar: o card mostra o resumo do Claude com o selo', async () => {
+  test('Radar: o card mostra o resumo da IA com o selo', async () => {
     const page = await abrir('#/estudos/radar', '.est-card');
     try {
       await page.waitForSelector('.est-card .est-resumo3');
-      assert.match(await text(page, '.est-card .est-resumo3'), /^Resumo do Claude\s*Resumo do Claude: /);
+      assert.match(await text(page, '.est-card .est-resumo3'), /^Resumo da IA\s*Resumo da IA: /);
     } finally {
       await page.fechar();
     }

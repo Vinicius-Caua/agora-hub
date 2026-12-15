@@ -1,0 +1,68 @@
+{
+  "_leia": "Painel Uso da IA (IA-USO). Relido a cada consulta, sem reiniciar. Preços em US$ por 1 milhão de tokens (plano pago, Standard). 'precos' vale a partir de 'desde' (AAAA-MM-DD, dia do Pacífico). limitePedidosDia: RPD do aistudio.google.com/rate-limit (plano gratuito, conferido em 15/12/2026); chamada com erro também conta. null esconde a barra. A cota é do projeto no Google e soma seus outros apps: o Ágora só vê o que ele mesmo pediu.",
+  "plano": "gratuito",
+  "orcamentoMensalUsd": null,
+  "precosConferidosEm": "2026-12-15",
+  "fontePrecos": "https://aistudio.google.com/docs/pricing",
+  "modelos": {
+    "gemini-3.8-flash": {
+      "precos": [
+        {
+          "desde": "2026-01-01",
+          "entrada": 0.75,
+          "saida": 3.75
+        },
+        {
+          "desde": "2027-01-01",
+          "entrada": 1.5,
+          "saida": 7.5
+        }
+      ],
+      "limitePedidosDia": 20,
+      "limitePedidosMinuto": 5
+    },
+    "gemini-3.6-flash": {
+      "precos": [
+        {
+          "desde": "2026-01-01",
+          "entrada": 0.75,
+          "saida": 3.75
+        },
+        {
+          "desde": "2027-01-01",
+          "entrada": 1.5,
+          "saida": 7.5
+        }
+      ],
+      "limitePedidosDia": 20,
+      "limitePedidosMinuto": 5
+    },
+    "gemini-3.5-flash-lite": {
+      "precos": [
+        {
+          "desde": "2026-01-01",
+          "entrada": 0.3,
+          "saida": 2.5
+        }
+      ],
+      "limitePedidosDia": 500,
+      "limitePedidosMinuto": 15
+    },
+    "gemini-3.1-pro-preview": {
+      "precos": [
+        {
+          "desde": "2026-01-01",
+          "entrada": 2,
+          "saida": 12
+        }
+      ],
+      "limitePedidosDia": null
+    }
+  },
+  "busca": {
+    "gratisPorMes": 5000,
+    "precoPor1000": 14
+  },
+  "limitesConferidosEm": "2026-12-15",
+  "_limitesGratuitos": "RPM/TPM/RPD no plano gratuito em 15/12/2026: 3.8 e 3.6 Flash 5/250K/20; 3.5 Flash Lite 15/250K/500; 3.1 Pro sem plano gratuito; Busca Google para Gemini 3+ indisponível."
+}

@@ -187,7 +187,7 @@ const licaoFalsa = (req) => ({
 
 /** Curadoria falsa: resumo e nota por item (drones = 10, chipmakers = 0, o resto = 5). */
 const curadoriaFalsa = (req) => ({
-  itens: req.itens.map((i) => ({ id: i.id, resumo3: `Resumo do Claude: ${i.titulo}`, nota0a10: /drones/i.test(i.titulo) ? 10 : /chipmakers/i.test(i.titulo) ? 0 : 5 })),
+  itens: req.itens.map((i) => ({ id: i.id, resumo3: `Resumo da IA: ${i.titulo}`, nota0a10: /drones/i.test(i.titulo) ? 10 : /chipmakers/i.test(i.titulo) ? 0 : 5 })),
 });
 
 /** Feeds propostos pelo `ia` falso: um legível, um repetido do catálogo, um 404 e uma página que não é feed. */
@@ -198,6 +198,11 @@ const fontesFalsas = (base) => ({
     { nome: 'Feed morto', url: `${base}/rss/nao-existe`, tema: 'php', familia: 'comunidade', motivo: 'quebrado' },
     { nome: 'Não é feed', url: `${base}/artigo/folha`, tema: 'php', familia: 'comunidade', motivo: 'página comum' },
   ],
+});
+
+/** Cabeçalho X-IA-Uso como o do container `ia`: uma chamada ao modelo leve, com os campos dados. */
+const usoFalso = (fields) => ({
+  'X-IA-Uso': encodeURIComponent(JSON.stringify([{ em: new Date().toISOString(), modelo: 'gemini-3.5-flash-lite', tipo: 'curadoria', entrada: 0, saida: 0, pensamento: 0, ferramenta: 0, buscas: 0, ...fields }])),
 });
 
 /**
@@ -220,8 +225,8 @@ async function startExternal() {
   let base = '';
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
-    const send = (status, type, body) => {
-      res.writeHead(status, { 'Content-Type': type });
+    const send = (status, type, body, headers = {}) => {
+      res.writeHead(status, { 'Content-Type': type, ...headers });
       res.end(body);
     };
     const feed = /^\/rss\/(.+)$/.exec(url.pathname)?.[1];
@@ -255,7 +260,7 @@ async function startExternal() {
     }
     if (url.pathname === '/se/quebrada') return send(200, 'text/html', '<html><body>Access denied</body></html>');
     if (url.pathname === '/cisa/kev.json') return send(200, 'application/json', JSON.stringify(cisaKev()));
-    if (url.pathname === '/ia/status') return send(200, 'application/json', JSON.stringify({ pronto: true }));
+    if (url.pathname === '/ia/status') return send(200, 'application/json', JSON.stringify({ pronto: true, modelos: { principal: 'gemini-3.6-flash', reserva: 'gemini-3.5-flash-lite', leve: 'gemini-3.5-flash-lite' } }));
     if (url.pathname === '/ia/licao' && req.method === 'POST') {
       const body = await readBody(req);
       ia.calls.push(body);
@@ -265,9 +270,9 @@ async function startExternal() {
     if (url.pathname === '/ia/curar' && req.method === 'POST') {
       const body = await readBody(req);
       ia.curar.push(body);
-      if (ia.modo === 'erro') return send(502, 'application/json', JSON.stringify({ error: 'Não foi possível curar: tempo esgotado' }));
+      if (ia.modo === 'erro') return send(502, 'application/json', JSON.stringify({ error: 'Não foi possível curar: tempo esgotado' }), usoFalso({ ok: false, status: 429, cota: true, erro: 'Gemini respondeu 429 RESOURCE_EXHAUSTED: cota do dia' }));
       if (ia.modo === 'malformado') return send(200, 'application/json', JSON.stringify({ itens: [{ id: body.itens[0].id, resumo3: 42 }, null, { nota0a10: 'alta' }] }));
-      return send(200, 'application/json', JSON.stringify(curadoriaFalsa(body)));
+      return send(200, 'application/json', JSON.stringify(curadoriaFalsa(body)), usoFalso({ ok: true, status: 200, entrada: 1000000, saida: 100000 }));
     }
     if (url.pathname === '/ia/descobrir-fontes' && req.method === 'POST') {
       ia.descobrir.push(await readBody(req));

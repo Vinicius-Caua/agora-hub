@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-/** Feira de Estudos: Radar (feed, Atualizar), lições do Claude em fila e itens guardados (Usar no trampo). */
+/** Feira de Estudos: Radar (feed, Atualizar), lições da IA em fila e itens guardados (Usar no trampo). */
 export function estudosRoutes({ studies, radar, studyLesson, discovery, lessonQueue, savedItems, ia }) {
   const router = Router();
 
@@ -55,7 +55,7 @@ export function estudosRoutes({ studies, radar, studyLesson, discovery, lessonQu
     res.status(204).end();
   });
 
-  // Fontes sugeridas pelo Claude: o app já validou o feed; aprovar entra no catálogo, recusar não volta.
+  // Fontes sugeridas pela IA: o app já validou o feed; aprovar entra no catálogo, recusar não volta.
   router.get('/estudos/fontes-sugeridas', (_req, res) => res.json(discovery.list()));
 
   router.post('/estudos/fontes-sugeridas/buscar', async (_req, res) => {

@@ -1,4 +1,4 @@
-/** Regressão do Claude no Radar: curador, descoberta de fontes e lição com a documentação, contra o `ia` falso. */
+/** Regressão da IA no Radar: curador, descoberta de fontes e lição com a documentação, contra o `ia` falso. */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,17 +21,17 @@ describe('curador', () => {
     const itens = await waitFor(async () => {
       const { items } = await feed(p);
       return items.length && items.every((i) => i.resumo3) && items;
-    }, { what: 'os resumos do Claude' });
+    }, { what: 'os resumos da IA' });
     const drones = itens.find((i) => /drones/i.test(i.title));
     assert.equal(drones.notaIa, 10);
-    assert.match(drones.resumo3, /^Resumo do Claude: /);
+    assert.match(drones.resumo3, /^Resumo da IA: /);
     assert.equal(itens.find((i) => /chipmakers/i.test(i.title)).notaIa, 0);
     assert.ok(p.ext.ia.curar.every((c) => c.itens.length <= 20 && Object.keys(c.itens[0]).sort().join() === 'fonte,id,resumo,tema,titulo'));
     const antes = p.ext.ia.curar.length;
     await p.api('/api/estudos/refresh', { method: 'POST' });
     await waitFor(async () => !(await feed(p)).meta.fetching, { what: 'a nova coleta' });
     assert.ok((await feed(p)).items.every((i) => i.resumo3), 're-coleta não apaga a curadoria');
-    assert.equal(p.ext.ia.curar.length, antes, 'nada novo para curar, nada pedido ao Claude');
+    assert.equal(p.ext.ia.curar.length, antes, 'nada novo para curar, nada pedido à IA');
   }));
 
   for (const modo of ['malformado', 'erro']) {
@@ -45,6 +45,35 @@ describe('curador', () => {
       assert.equal((await p.api('/api/estudos/ia')).body.pronto, true);
     }));
   }
+});
+
+describe('Uso da IA (/api/ia/uso)', () => {
+  test('cada chamada ao `ia` entra no painel: tokens e custo pelo config/ia.json, e o uso sobrevive ao reinício', comPainel({}, async (p) => {
+    await waitFor(() => p.ext.ia.curar.length > 0, { what: 'o pedido de curadoria' });
+    const uso = await waitFor(async () => {
+      const { body } = await p.api('/api/ia/uso');
+      return body.hoje.total.pedidos > 0 && body;
+    }, { what: 'o uso aparecer no painel' });
+    const [modelo] = uso.hoje.modelos;
+    assert.equal(modelo.modelo, 'gemini-3.5-flash-lite');
+    assert.equal(modelo.porTipo.curadoria, uso.hoje.total.pedidos);
+    // 1 mi de entrada a US$ 0,30 + 100 mil de saída a US$ 2,50 por chamada
+    assert.ok(Math.abs(modelo.custo - 0.55 * modelo.pedidos) < 1e-9, String(modelo.custo));
+    assert.equal(uso.status.pronto, true);
+    assert.equal(uso.plano, 'gratuito');
+    assert.deepEqual(uso.alertas, []);
+  }));
+
+  test('recusa por cota vira alerta do dia e entra na lista de recusas', comPainel({ iaModo: 'erro' }, async (p) => {
+    await waitFor(() => p.ext.ia.curar.length > 0, { what: 'o pedido de curadoria' });
+    const uso = await waitFor(async () => {
+      const { body } = await p.api('/api/ia/uso');
+      return body.recusas.length > 0 && body;
+    }, { what: 'a recusa aparecer no painel' });
+    assert.match(uso.recusas[0].erro, /RESOURCE_EXHAUSTED/);
+    assert.equal(uso.alertas[0].nivel, 'erro');
+    assert.equal(uso.hoje.total.cota, 1);
+  }));
 });
 
 describe('chave IA_CURADORIA', () => {
@@ -96,7 +125,7 @@ describe('fontes sugeridas', () => {
     assert.ok(p.ext.ia.descobrir[1].existentes.includes(s.url), 'a recusada vai como exclusão');
   }));
 
-  test('saída malformada é ignorada; erro do Claude vira 502 só nesta chamada', comPainel({ iaModo: 'malformado' }, async (p) => {
+  test('saída malformada é ignorada; erro da IA vira 502 só nesta chamada', comPainel({ iaModo: 'malformado' }, async (p) => {
     const res = await buscar(p);
     assert.equal(res.status, 200);
     assert.equal(res.body.adicionadas, 0);

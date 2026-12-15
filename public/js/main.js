@@ -14,6 +14,7 @@ import { useEstudos } from './hooks/useEstudos.js';
 import { useFavorites } from './hooks/useFavorites.js';
 import { useFeed } from './hooks/useFeed.js';
 import { useFilters } from './hooks/useFilters.js';
+import { useIaUso } from './hooks/useIaUso.js';
 import { useLibrary } from './hooks/useLibrary.js';
 import { useListen } from './hooks/useListen.js';
 import { useLive } from './hooks/useLive.js';
@@ -44,6 +45,7 @@ const reads = useReads();
 const quotes = useQuotes();
 const estudos = useEstudos();
 const library = useLibrary({ router, navigation });
+const iaUso = useIaUso();
 
 /** Card e seção de onde veio o clique. */
 const target = (btn) => ({ id: btn.closest('.card')?.dataset.id, key: sectionKeyOf(btn) });
@@ -116,6 +118,7 @@ async function init() {
   estudos.bind();
   library.bind();
   estudos.load(); // sem await: a Feira de Estudos carrega em paralelo e nunca atrasa as notícias
+  iaUso.start(); // selo IA-HOJE e painel Uso da IA, sem atrasar as notícias
   await feed.loadAll().catch((e) => toast(`Não foi possível carregar: ${e.message}`));
   renderAll();
   live.start();

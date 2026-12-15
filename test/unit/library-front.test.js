@@ -79,22 +79,22 @@ describe('Biblioteca: componentes', () => {
   });
 });
 
-describe('Claude no Radar e nas Fontes: componentes', () => {
+describe('IA no Radar e nas Fontes: componentes', () => {
   const ruim = '<img src=x onerror=alert(1)>';
   const sug = { id: 'ia-1', nome: ruim, url: 'https://x.example/f?a=1&b=2', tema: 'php', familia: '<b>f</b>', motivo: `<script>alert(1)</script>` };
 
-  test('card do Radar mostra o resumo do Claude escapado só quando existe', async () => {
+  test('card do Radar mostra o resumo da IA escapado só quando existe', async () => {
     const { StudyCard } = await import('../../public/js/components/StudiesHot.js');
     const item = { id: 'a', title: 'T', source: 'S', link: 'https://x.example/a', publishedAt: new Date().toISOString(), summary: 's', area: 'php' };
-    assert.ok(!StudyCard({ item, uid: 'U', ia: { pronto: true } }).includes('Resumo do Claude'));
+    assert.ok(!StudyCard({ item, uid: 'U', ia: { pronto: true } }).includes('Resumo da IA'));
     const html = StudyCard({ item: { ...item, resumo3: ruim }, uid: 'U', ia: { pronto: true } });
-    assert.ok(html.includes('Resumo do Claude'));
+    assert.ok(html.includes('Resumo da IA'));
     assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;') && !html.includes(ruim));
   });
 
-  test('Sugeridas lista com Aprovar e Recusar e escapa tudo que vem do Claude', () => {
+  test('Sugeridas lista com Aprovar e Recusar e escapa tudo que vem da IA', () => {
     const html = Fontes({ meta: { fontes: [] }, ia: { pronto: true }, sugeridas: { lista: [sug] } });
-    assert.ok(html.includes('Sugeridas pelo Claude'));
+    assert.ok(html.includes('Sugeridas pela IA'));
     for (const act of ['bib-fonte-aprovar', 'bib-fonte-recusar', 'bib-fonte-buscar']) assert.ok(html.includes(`data-act="${act}"`), act);
     assert.ok(!html.includes('<script>') && !html.includes(ruim) && !html.includes('<b>f</b>'));
     assert.ok(html.includes('href="https://x.example/f?a=1&amp;b=2"'));

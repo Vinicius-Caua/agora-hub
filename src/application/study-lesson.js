@@ -4,8 +4,8 @@ import path from 'node:path';
 const SAFE_ID = /^[\w-]+$/;
 
 /**
- * Lição gerada pelo Claude para um item de Estudos. Cada lição é gerada uma vez só e
- * guardada em <dir>/<id>.json; `docs(item)` traz até 3 trechos da Biblioteca para o Claude citar; pedidos simultâneos do mesmo id esperam a mesma geração.
+ * Lição gerada pela IA para um item de Estudos. Cada lição é gerada uma vez só e
+ * guardada em <dir>/<id>.json; `docs(item)` traz até 3 trechos da Biblioteca para a IA citar; pedidos simultâneos do mesmo id esperam a mesma geração.
  */
 export function createStudyLesson({ dir, ia, find, docs = () => [], onSaved = () => {}, now = Date.now }) {
   const running = new Map();

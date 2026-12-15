@@ -1,4 +1,4 @@
-/** Claude no Radar: curador, descoberta de fontes e trechos da documentação na lição. Sem rede, sem Claude. */
+/** IA no Radar: curador, descoberta de fontes e trechos da documentação na lição. Sem rede, sem IA. */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -76,7 +76,7 @@ describe('createStudyCurator', () => {
     assert.equal(repo.get('a').resumo3, 'linha');
   });
 
-  test('erro ou tempo esgotado do Claude não derruba nada: registra e devolve 0', async () => {
+  test('erro ou tempo esgotado da IA não derruba nada: registra e devolve 0', async () => {
     const logs = [];
     const repo = memoryRepo([entry('a', 1)]);
     const curator = createStudyCurator({ items: () => [entry('a', 1)], repo, ia: { enabled: true, curate: async () => { throw new Error('tempo esgotado'); } }, minBatch: 1, log: (m) => logs.push(m) });
@@ -126,7 +126,7 @@ describe('createStudyCurator', () => {
       }
     });
 
-    test('chave desligada: não chama o Claude', async () => {
+    test('chave desligada: não chama a IA', async () => {
       const { calls, curator } = mk(() => so(['a']), { enabled: false });
       assert.equal(await curator.run(), 0);
       assert.equal(calls.length, 0);
@@ -257,7 +257,7 @@ describe('createSourceDiscovery', () => {
     assert.ok(fs.existsSync(path.join(dir, 'fontes-sugeridas.json')));
   });
 
-  test('saída malformada é ignorada e erro do Claude sobe para o botão', async () => {
+  test('saída malformada é ignorada e erro da IA sobe para o botão', async () => {
     for (const lixo of [null, {}, { fontes: 'x' }, 'texto']) {
       const { disc } = setup(() => lixo);
       assert.equal((await disc.discover()).adicionadas, 0);
@@ -297,7 +297,7 @@ describe('createSourceDiscovery', () => {
     assert.equal(d2.approve(d2.list().sugeridas[0].id).idioma, 'pt');
   });
 
-  test('IA_DESCOBERTA desligada (padrão): o relógio nunca chama o Claude; o botão ainda funciona', async () => {
+  test('IA_DESCOBERTA desligada (padrão): o relógio nunca chama a IA; o botão ainda funciona', async () => {
     const { calls, disc } = setup(() => ({ fontes: [] }));
     assert.equal(await disc.runIfDue(), false);
     assert.equal(calls.length, 0);

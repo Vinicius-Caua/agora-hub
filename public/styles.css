@@ -549,3 +549,61 @@ body.has-player .toasts { bottom: 90px; }
 .bib-doc blockquote { margin: 1em 0; padding: 2px 14px; border-left: 3px solid var(--line-strong); color: var(--ink-2); }
 .bib-doc img { max-width: 100%; height: auto; }
 @media (max-width: 980px) { .bib-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ------------------------------ Uso da IA (IA-USO) ------------------------------ */
+.ia-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted);
+  text-decoration: none; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap;
+}
+.ia-chip:hover { color: var(--ink); border-color: var(--line-strong); }
+.ia-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--t-verde); flex: none; }
+.ia-chip[data-nivel='aviso'] .ia-chip-dot { background: var(--t-ambar); }
+.ia-chip[data-nivel='erro'] { color: var(--live); border-color: var(--live); }
+.ia-chip[data-nivel='erro'] .ia-chip-dot { background: var(--live); }
+@media (max-width: 720px) { .ia-chip { display: none; } }
+
+.ia-usage { padding-bottom: 32px; }
+.ia-block { margin-top: 22px; }
+.ia-block h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 700 18px var(--serif); }
+.ia-hint { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
+.ia-empty { color: var(--muted); font-size: 13.5px; }
+.ia-sub { color: var(--muted); font-size: 11.5px; }
+.ia-usage tfoot td { font-weight: 700; border-top: 1px solid var(--line-strong); }
+.ia-alerts { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.ia-alert { font-size: 13px; border-radius: 8px; padding: 8px 12px; border: 1px solid var(--t-ambar); color: var(--ink-2); background: var(--surface-2); }
+.ia-alert.erro { border-color: var(--live); background: var(--live-soft); color: var(--ink); }
+.ia-bar { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--line); overflow: hidden; max-width: 140px; }
+.ia-bar i { display: block; height: 100%; background: var(--t-verde); }
+.ia-bar.aviso i { background: var(--t-ambar); }
+.ia-bar.erro i { background: var(--live); }
+.ia-spark { display: inline-block; vertical-align: middle; width: 80px; height: 6px; margin-right: 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.ia-spark i { display: block; height: 100%; background: var(--t-azul); }
+.ia-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 0; }
+.ia-stats > div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.ia-stats dt { font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.ia-stats dd { margin: 4px 0 0; font: 600 16px var(--sans); }
+.ia-refusals { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.ia-usage > .ia-hint:last-child { margin-top: 18px; }
+
+/* Cota de hoje (IA-COTA): uma barra por modelo; a cor do preenchimento diz o estado (com ícone e texto),
+   a trilha é um tom claro da mesma cor. */
+.ia-quota { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ia-q { --q: var(--t-verde); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.ia-q.aviso { --q: var(--t-ambar); }
+.ia-q.esgotado { --q: var(--live); border-color: var(--live); }
+.ia-q-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ia-q-name { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ia-q-name b { font: 700 15px var(--sans); }
+.ia-q-name code { color: var(--muted); font-size: 12px; }
+.ia-q-left { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.ia-q-big { font: 700 30px/1 var(--sans); color: var(--ink); margin-right: 2px; }
+.ia-meter { height: 14px; margin: 10px 0 8px; border-radius: 7px; background: color-mix(in srgb, var(--q) 18%, var(--surface)); overflow: hidden; }
+.ia-meter i { display: block; height: 100%; min-width: 4px; border-radius: 7px; background: var(--q); }
+.ia-q-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.ia-q-status { color: var(--ink-2); font-weight: 600; }
+.ia-chip-bar { display: inline-block; width: 44px; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--t-verde) 20%, var(--surface)); }
+.ia-chip-bar i { display: block; height: 100%; min-width: 2px; background: var(--t-verde); }
+.ia-chip-bar.aviso { background: color-mix(in srgb, var(--t-ambar) 20%, var(--surface)); }
+.ia-chip-bar.aviso i { background: var(--t-ambar); }
+.ia-chip-bar.esgotado { background: color-mix(in srgb, var(--live) 20%, var(--surface)); }
+.ia-chip-bar.esgotado i { background: var(--live); }
