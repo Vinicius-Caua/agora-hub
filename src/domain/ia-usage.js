@@ -47,6 +47,12 @@ function addRecord(m = EMPTY, r) {
   };
 }
 
+/** Os `count` dias (AAAA-MM-DD) que terminam em `last`, do mais antigo ao mais novo (aritmética de data, sem fuso). */
+export function dayRange(last, count) {
+  const [y, m, d] = last.split('-').map(Number);
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(y, m - 1, d - (count - 1 - i))).toISOString().slice(0, 10));
+}
+
 const trimDays = (dias) => Object.fromEntries(Object.entries(dias).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, KEEP_DAYS));
 
 /** Ledger novo com os registros somados: { dias: { dia: { modelo: totais } }, recusas: [{ em, modelo, erro }] }. */
@@ -178,6 +184,8 @@ export function usageSummary(ledger, cfg = {}, now = new Date()) {
     cota: quotaRows(cfg, hojeRows),
     mes,
     dias,
+    // gráfico de tokens por dia: os últimos 14 dias seguidos, com zero nos dias sem uso
+    serie: dayRange(hoje, SHOW_DAYS).map((dia) => ({ dia, ...totals(dayRows(ledger, cfg, dia)) })),
     recusas,
     semPreco,
     alertas: [...quotaAlert(recusas, hoje), ...limitAlerts(hojeRows), ...budgetAlert(mes)],

@@ -11,7 +11,7 @@ const LIMITS_URL = 'https://aistudio.google.com/rate-limit';
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
 const int = new Intl.NumberFormat('pt-BR');
 const usd = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const TIPOS = { licao: 'lições', curadoria: 'curadoria', descoberta: 'descoberta', outro: 'outros' };
+const TIPOS = { licao: ['lição', 'lições'], curadoria: ['curadoria', 'curadorias'], descoberta: ['descoberta', 'descobertas'], outro: ['outro', 'outros'] };
 
 export const tokens = (v) => compact.format(v || 0);
 export const money = (v) => (v === null || v === undefined ? '—' : usd.format(v));
@@ -55,7 +55,10 @@ export function AiUsageChip(uso) {
   if (!uso || uso.erro) return '';
   if (uso.status && !uso.status.pronto) return '<span class="ia-chip-dot"></span>IA desligada';
   const [main] = quotaList(uso);
-  if (main?.limite) return `<span class="ia-chip-dot"></span>IA: restam ${int.format(main.restam)} de ${int.format(main.limite)} hoje<span class="ia-chip-bar ${esc(main.nivel)}"><i style="width:${main.pct}%"></i></span>`;
+  if (main?.limite) {
+    const [left, max] = [int.format(main.restam), int.format(main.limite)];
+    return `<span class="ia-chip-dot"></span><span class="ia-chip-long">IA: restam ${left} de ${max} hoje</span><span class="ia-chip-short" aria-hidden="true">${left}/${max}</span><span class="ia-chip-bar ${esc(main.nivel)}"><i style="width:${main.pct}%"></i></span>`;
+  }
   const t = uso.hoje?.total || {};
   return `<span class="ia-chip-dot"></span>IA hoje: ${int.format(t.pedidos || 0)} ${t.pedidos === 1 ? 'pedido' : 'pedidos'} · ${tokens(t.tokens)} tokens`;
 }
@@ -97,17 +100,17 @@ const Alert = (a) => `<li class="ia-alert ${esc(a.nivel)}">${when(a.em, () => `<
 
 const byTipo = (porTipo = {}) =>
   Object.entries(porTipo)
-    .map(([k, v]) => `${int.format(v)} ${esc(TIPOS[k] || k)}`)
+    .map(([k, v]) => `${int.format(v)} ${esc(TIPOS[k]?.[v === 1 ? 0 : 1] || k)}`)
     .join(', ');
 
 function ModelRow(m) {
   return `<tr>
-    <td><code>${esc(m.modelo)}</code><div class="ia-sub">${byTipo(m.porTipo)}</div></td>
-    <td>${int.format(m.usados)}${m.limite ? ` de ${int.format(m.limite)}` : ''}${Bar(m.usados, m.limite)}${when(m.erros, () => `<div class="ia-sub">${int.format(m.erros)} com erro${m.cota ? `, ${int.format(m.cota)} por cota` : ''}</div>`)}</td>
-    <td>${tokens(m.entrada + m.ferramenta)}${when(m.ferramenta, () => `<div class="ia-sub">${tokens(m.ferramenta)} lendo links</div>`)}</td>
-    <td>${tokens(m.saida + m.pensamento)}${when(m.pensamento, () => `<div class="ia-sub">${tokens(m.pensamento)} raciocínio</div>`)}</td>
-    <td>${int.format(m.buscas)}</td>
-    <td>${money(m.custo)}</td>
+    <td data-label="Modelo"><code>${esc(m.modelo)}</code><div class="ia-sub">${byTipo(m.porTipo)}</div></td>
+    <td data-label="Pedidos">${int.format(m.usados)}${m.limite ? ` de ${int.format(m.limite)}` : ''}${Bar(m.usados, m.limite)}${when(m.erros, () => `<div class="ia-sub">${int.format(m.erros)} com erro${m.cota ? `, ${int.format(m.cota)} por cota` : ''}</div>`)}</td>
+    <td data-label="Entrada">${tokens(m.entrada + m.ferramenta)}${when(m.ferramenta, () => `<div class="ia-sub">${tokens(m.ferramenta)} lendo links</div>`)}</td>
+    <td data-label="Saída">${tokens(m.saida + m.pensamento)}${when(m.pensamento, () => `<div class="ia-sub">${tokens(m.pensamento)} raciocínio</div>`)}</td>
+    <td data-label="Buscas">${int.format(m.buscas)}</td>
+    <td data-label="Custo">${money(m.custo)}</td>
   </tr>`;
 }
 
@@ -118,10 +121,10 @@ function Today({ hoje, plano }) {
     <p class="ia-hint">Dia do Pacífico, como a cota do Google: zera às ${esc(hhmm(hoje.reiniciaEm))} (seu horário).${plano === 'gratuito' ? ' No plano gratuito o custo é o que seria cobrado no pago; você não paga nada.' : ''}</p>
     ${
       rows.length
-        ? `<div class="bib-table"><table>
+        ? `<div class="bib-table"><table class="ia-table">
       <thead><tr><th>Modelo</th><th>Pedidos</th><th>Entrada</th><th>Saída</th><th>Buscas</th><th>Custo</th></tr></thead>
       <tbody>${rows.map(ModelRow).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td>${int.format(hoje.total.pedidos)}</td><td>${tokens(hoje.total.entrada)}</td><td>${tokens(hoje.total.saida)}</td><td>${int.format(hoje.total.buscas)}</td><td>${money(hoje.total.custo)}</td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td data-label="Pedidos">${int.format(hoje.total.pedidos)}</td><td data-label="Entrada">${tokens(hoje.total.entrada)}</td><td data-label="Saída">${tokens(hoje.total.saida)}</td><td data-label="Buscas">${int.format(hoje.total.buscas)}</td><td data-label="Custo">${money(hoje.total.custo)}</td></tr></tfoot>
     </table></div>`
         : '<p class="ia-empty">Nenhum pedido à IA hoje.</p>'
     }
@@ -142,19 +145,68 @@ function Month({ mes }) {
   </section>`;
 }
 
-function Days({ dias }) {
+/** Marcas do eixo de tokens: 0 até o primeiro múltiplo de um passo redondo (1, 2, 2,5 ou 5 × 10^n) que cobre o máximo. */
+export function axisTicks(max) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / 4;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((k) => k * p).find((v) => v >= raw));
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
+}
+
+const Swatch = (kind) => `<i class="ia-sw ${kind}" aria-hidden="true"></i>`;
+
+/** Uma coluna do gráfico: saída em cima, entrada embaixo; tooltip no hover e no foco do teclado. */
+function ChartCol(d, top, isLast) {
+  const total = d.entrada + d.saida;
+  const pct = (total / top) * 100;
+  const segs = [d.saida && `<i class="ia-seg out" style="flex-grow:${d.saida}"></i>`, d.entrada && `<i class="ia-seg in" style="flex-grow:${d.entrada}"></i>`].filter(Boolean).join('');
+  const label = `${dayLabel(d.dia)}: ${tokens(d.entrada)} tokens de entrada e ${tokens(d.saida)} de saída, ${int.format(d.pedidos)} ${d.pedidos === 1 ? 'pedido' : 'pedidos'}`;
+  return `<div class="ia-col" tabindex="0" aria-label="${esc(label)}" style="--h:${pct}%">
+    <div class="ia-stack">${segs}</div>
+    ${when(isLast && total, () => `<span class="ia-cap">${tokens(total)}</span>`)}
+    <div class="ia-tip" role="tooltip">
+      <b>${esc(dayLabel(d.dia))}</b>
+      <span>${Swatch('in')}Entrada <b>${tokens(d.entrada)}</b></span>
+      <span>${Swatch('out')}Saída <b>${tokens(d.saida)}</b></span>
+      <span class="ia-sub">${int.format(d.pedidos)} ${d.pedidos === 1 ? 'pedido' : 'pedidos'} · ${money(d.custo)}</span>
+    </div>
+  </div>`;
+}
+
+function TokenChart(serie) {
+  const ticks = axisTicks(Math.max(...serie.map((d) => d.entrada + d.saida)));
+  const top = ticks.at(-1);
+  return `<figure class="ia-chart">
+    <figcaption class="ia-legend"><span>${Swatch('in')}Entrada <span class="ia-sub">(pergunta + links lidos)</span></span><span>${Swatch('out')}Saída <span class="ia-sub">(resposta + raciocínio)</span></span></figcaption>
+    <div class="ia-plot">
+      <div class="ia-yaxis" aria-hidden="true">${ticks.map((t) => `<span style="bottom:${(t / top) * 100}%">${tokens(t)}</span>`).join('')}</div>
+      <div class="ia-area">
+        ${ticks.map((t) => `<i class="ia-gl" style="bottom:${(t / top) * 100}%"></i>`).join('')}
+        <div class="ia-cols" style="--n:${serie.length}">${serie.map((d, i) => ChartCol(d, top, i === serie.length - 1)).join('')}</div>
+      </div>
+      <div class="ia-xaxis" style="--n:${serie.length}" aria-hidden="true">${serie.map((d) => `<span>${esc(dayLabel(d.dia))}</span>`).join('')}</div>
+    </div>
+  </figure>`;
+}
+
+function Days({ dias, serie = [] }) {
   if (!dias.length) return '';
-  const max = Math.max(...dias.map((d) => d.tokens), 1);
   return `<section class="ia-block">
-    <h3>Últimos dias <span class="uid">IA-DIAS</span></h3>
-    <div class="bib-table"><table>
-      <thead><tr><th>Dia</th><th>Pedidos</th><th>Tokens</th><th>Custo</th></tr></thead>
-      <tbody>${dias
-        .map(
-          (d) => `<tr><td>${esc(dayLabel(d.dia))}</td><td>${int.format(d.pedidos)}${when(d.cota, () => ` <span class="ia-sub">(${int.format(d.cota)} por cota)</span>`)}</td><td><span class="ia-spark"><i style="width:${Math.round((d.tokens / max) * 100)}%"></i></span>${tokens(d.tokens)}</td><td>${money(d.custo)}</td></tr>`,
-        )
-        .join('')}</tbody>
-    </table></div>
+    <h3>Tokens por dia <span class="uid">IA-DIAS</span></h3>
+    <p class="ia-hint">Últimos ${serie.length} dias. Passe o mouse ou toque numa coluna para ver os números.</p>
+    ${when(serie.length, () => TokenChart(serie))}
+    <details class="ia-tableview">
+      <summary>Ver em tabela</summary>
+      <div class="bib-table"><table class="ia-table">
+        <thead><tr><th>Dia</th><th>Pedidos</th><th>Entrada</th><th>Saída</th><th>Custo</th></tr></thead>
+        <tbody>${dias
+          .map(
+            (d) => `<tr><td data-label="Dia">${esc(dayLabel(d.dia))}</td><td data-label="Pedidos">${int.format(d.pedidos)}${when(d.cota, () => ` <span class="ia-sub">(${int.format(d.cota)} por cota)</span>`)}</td><td data-label="Entrada">${tokens(d.entrada)}</td><td data-label="Saída">${tokens(d.saida)}</td><td data-label="Custo">${money(d.custo)}</td></tr>`,
+          )
+          .join('')}</tbody>
+      </table></div>
+    </details>
   </section>`;
 }
 
@@ -176,24 +228,24 @@ function Footer({ precos, semPreco }) {
 
 /** Painel da feira `ia`. props: { iaUso } (null = carregando; { erro } = falhou). */
 export function AiUsage({ iaUso: uso }) {
-  if (!uso) return '<section class="ia-usage"><p class="ia-empty">Carregando o uso da IA…</p></section>';
-  if (uso.erro) return `<section class="ia-usage"><p class="notice">Não foi possível ler o uso da IA: ${esc(uso.erro)}</p></section>`;
+  if (!uso) return '<main class="wrap est ia-usage"><p class="ia-empty">Carregando o uso da IA…</p></main>';
+  if (uso.erro) return `<main class="wrap est ia-usage"><p class="notice">Não foi possível ler o uso da IA: ${esc(uso.erro)}</p></main>`;
   const st = uso.status || {};
-  return `<section class="ia-usage">
+  return `<main class="wrap est ia-usage">
     <header class="est-head">
       <div>
         <h2>Uso da IA</h2>
-        <p class="dateline"><span class="est-ia ${st.pronto ? 'on' : ''}"><i></i>${esc(st.pronto ? st.versao || 'IA pronta' : `IA desligada: ${st.motivo || '?'}`)}</span> <span class="dot-sep"></span> plano ${esc(uso.plano)}</p>
+        <p class="ia-status"><span class="est-ia ${st.pronto ? 'on' : ''}" title="${esc(st.versao || '')}"><i></i>${esc(st.pronto ? 'IA pronta (Gemini)' : `IA desligada: ${st.motivo || '?'}`)}</span><span class="ia-plano">plano ${esc(uso.plano)}</span></p>
       </div>
       <span class="uid">IA-USO</span>
     </header>
     <p class="notice">Aqui entra só o que o Ágora pediu. A cota do Google é do projeto da chave e soma seus outros apps: o total de verdade está em ${link(USAGE_URL, 'aistudio.google.com/usage')}.</p>
     ${when(uso.alertas.length, () => `<ul class="ia-alerts">${uso.alertas.map(Alert).join('')}</ul>`)}
     ${Quota(uso)}
+    ${Days(uso)}
     ${Today(uso)}
     ${Month(uso)}
-    ${Days(uso)}
     ${Refusals(uso)}
     ${Footer(uso)}
-  </section>`;
+  </main>`;
 }

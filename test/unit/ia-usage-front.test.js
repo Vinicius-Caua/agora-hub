@@ -1,7 +1,7 @@
 /** Painel Uso da IA (IA-USO) e selo do topo (IA-HOJE): componentes puros. */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AiUsage, AiUsageChip, alertLevel, quotaList } from '../../public/js/components/AiUsage.js';
+import { AiUsage, AiUsageChip, alertLevel, axisTicks, quotaList } from '../../public/js/components/AiUsage.js';
 import { FEIRAS } from '../../public/js/state/feiras.js';
 import { addRecords, usageSummary } from '../../src/domain/ia-usage.js';
 
@@ -23,8 +23,30 @@ describe('Uso da IA: componentes', () => {
     for (const uid of ['IA-USO', 'IA-HOJE', 'IA-MES', 'IA-DIAS']) assert.ok(html.includes(uid), uid);
     assert.ok(html.includes('https://aistudio.google.com/usage'));
     assert.match(html, /2 de 4/);
-    assert.match(html, /1 lições, 1 curadoria/);
+    assert.match(html, /1 lição, 1 curadoria/);
     assert.ok(!html.includes('IA-RECUSAS'), 'sem recusa, sem a seção');
+  });
+
+  test('gráfico Tokens por dia: 14 colunas (zero nos dias sem uso), eixo redondo, legenda, tooltip e tabela', () => {
+    const uso = summary([rec({ entrada: 9000, saida: 6300 }), rec({ em: '2026-12-10T15:00:00Z', entrada: 100, saida: 50 })]);
+    assert.equal(uso.serie.length, 14);
+    assert.equal(uso.serie.at(-1).dia, '2026-12-15');
+    assert.equal(uso.serie.filter((d) => d.tokens).length, 2);
+    const html = AiUsage({ iaUso: uso });
+    assert.equal((html.match(/class="ia-col"/g) || []).length, 14);
+    assert.match(html, /role="tooltip"/);
+    assert.match(html, /Entrada <span class="ia-sub">/);
+    assert.match(html, /Ver em tabela/);
+    assert.match(html, /aria-label="15\/12: 9\smil tokens de entrada e 6,3\smil de saída, 1 pedido"/);
+    assert.equal((html.match(/class="ia-cap"/g) || []).length, 1, 'só o total de hoje vai escrito na coluna');
+    assert.ok(html.indexOf('IA-COTA') < html.indexOf('IA-DIAS') && html.indexOf('IA-DIAS') < html.indexOf('IA-HOJE'), 'ordem: cota, gráfico, tabela de hoje');
+  });
+
+  test('axisTicks: passos redondos que cobrem o máximo, nunca fração de token', () => {
+    assert.deepEqual(axisTicks(15300), [0, 5000, 10000, 15000, 20000]);
+    assert.deepEqual(axisTicks(900), [0, 250, 500, 750, 1000]);
+    assert.deepEqual(axisTicks(3), [0, 1, 2, 3]);
+    assert.deepEqual(axisTicks(0), [0, 1]);
   });
 
   test('escapa o que vem de fora (erro da API, modelo) e o link de preços só aceita http(s)', () => {

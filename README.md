@@ -190,7 +190,7 @@ A assinatura Google AI Pro (do app Gemini) **não** dá cota de API: a chave usa
 
 Com ela, o hub faz três coisas:
 
-- **Lições** ("Estudar isto"), em fila, uma por vez. O Gemini lê o link do post (contexto de URL, grátis); a Busca Google só entra com `GEMINI_BUSCA=1`.
+- **Lições** ("Estudar isto"), em fila, uma por vez, no `gemini-3.6-flash` (1–3 min). Se ele estiver sobrecarregado, sem cota ou passar de 200 s, a lição sai no `gemini-3.5-flash-lite` (reserva, ~40 s). O Gemini lê o link do post (contexto de URL, grátis); a Busca Google só entra com `GEMINI_BUSCA=1`.
 - **Curadoria:** resumo em 3 linhas e nota para os itens sem resumo do top 40 do *Para você*, em lotes de até 20, com o modelo leve. Relógio próprio: uma volta logo depois da primeira coleta e depois a cada 6 h, nunca a cada coleta. Espera juntar 5 itens (ou 12 h do mais antigo), faz no máximo `IA_CURADORIA_MAX_DIA` chamadas por dia, tenta cada item no máximo 2 vezes (24 h entre elas) e, se a IA falhar, espera 1 h. Contador e espera sobrevivem ao reinício (`data/estudos/curadoria.json`).
 - **Descoberta de fontes:** o botão *Procurar fontes novas* pede feeds nos temas do catálogo (com `IA_DESCOBERTA=1`, também uma vez por semana, sozinho; o padrão é desligado para poupar a cota). Sugestões com endereço local, IP privado ou nome de container são descartadas; o app confere se cada um lê pelo menos um item e só então propõe. Na Biblioteca, em *Fontes*, você aprova com um clique (a fonte vai para `data/estudos/fontes-extras.json`) ou recusa (não volta a ser sugerida).
 
@@ -198,11 +198,19 @@ Tudo isso gasta a cota da chave. Para poupar, use `IA_CURADORIA=0` (desliga só 
 
 ### Uso da IA (IA-USO)
 
-O selo do topo mostra quanto resta hoje no modelo principal ("IA: restam 17 de 20 hoje", com barrinha) e fica âmbar ou vermelho perto do limite; ele leva à feira **Uso da IA** na lateral. No alto do painel, **Cota de hoje (IA-COTA)** tem uma barra por modelo com o papel dele (lições, reserva, curadoria), quantos pedidos restam, quantos foram usados do limite do dia e o limite por minuto. Abaixo, por modelo: pedidos (com erros e recusas por cota), tokens de entrada (incluindo o que o Gemini leu dos links) e de saída (incluindo o raciocínio), buscas e custo estimado; o total do mês; os últimos 14 dias; e as últimas recusas por cota.
+O selo do topo mostra quanto resta hoje no modelo principal ("IA: restam 17 de 20 hoje", com barrinha; no celular, só "17/20") e fica âmbar perto do limite e vermelho quando esgota. Ele leva à feira **Uso da IA** na lateral, que tem, de cima para baixo:
+
+- **Cota de hoje (IA-COTA):** um cartão por modelo, com o papel dele (lições e fontes, reserva, curadoria), quantos pedidos restam (número grande), a barra do quanto já foi usado do limite do dia, o estado com ícone (✓ com folga, ⚠ perto do limite, ✕ esgotado) e o limite por minuto.
+- **Tokens por dia (IA-DIAS):** gráfico de colunas dos últimos 14 dias, entrada (pergunta + links lidos) embaixo e saída (resposta + raciocínio) em cima. Passar o mouse ou tocar numa coluna mostra os números do dia; "Ver em tabela" traz os mesmos números em tabela.
+- **Tokens e custo de hoje (IA-HOJE):** por modelo, pedidos (com erros e recusas por cota), tokens de entrada e de saída, buscas e custo estimado.
+- **Mês (IA-MES)** e **Recusas por cota (IA-RECUSAS)**.
+
+Funciona no celular: as tabelas viram cartões e o gráfico mostra um rótulo de dia sim, outro não.
 
 - O dia é o do Pacífico, como a cota diária do Google (zera às 05:00 de Brasília, 04:00 no horário de verão de lá).
+- Pedido que dá erro (503, tempo esgotado) **também gasta cota**. Por isso o modelo principal tenta uma vez só e, se falhar, a lição vai para a reserva.
 - O Ágora só vê o que ele mesmo pediu. A cota é do projeto da chave e soma seus outros apps: o total de verdade fica em https://aistudio.google.com/usage.
-- Preços e limites em `config/ia.json` (relido a cada consulta). Copie o limite de pedidos por dia (RPD) de https://aistudio.google.com/rate-limit para `limitePedidosDia` de cada modelo: o painel mostra a barra e avisa em 80%. `orcamentoMensalUsd` faz o mesmo com o custo do mês. `plano: "pago"` tira o aviso de que o custo é só estimativa.
+- Preços e limites em `config/ia.json` (relido a cada consulta). Os limites do plano gratuito já estão lá, conferidos em 15/12/2026 em https://aistudio.google.com/rate-limit: 3.6 e 3.8 Flash com 20 pedidos por dia e 5 por minuto, 3.5 Flash Lite com 500 por dia e 15 por minuto. Se o Google mudar, atualize `limitePedidosDia` e `limitePedidosMinuto`. `orcamentoMensalUsd` avisa em 80% do custo do mês; `plano: "pago"` tira o aviso de que o custo é só estimativa.
 - O uso fica em `data/ia/uso.json` (cerca de 2 meses).
 
 ### Biblioteca

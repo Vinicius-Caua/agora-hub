@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { addRecords, nextReset, pacificDay, priceOn, usageSummary } from '../../src/domain/ia-usage.js';
+import { addRecords, dayRange, nextReset, pacificDay, priceOn, usageSummary } from '../../src/domain/ia-usage.js';
 import { createIaClient, parseUsageHeader } from '../../src/infrastructure/ai/ia-client.js';
 
 const rec = (fields) => ({ em: '2026-12-15T15:00:00Z', modelo: 'm-flash', tipo: 'licao', ok: true, status: 200, entrada: 0, saida: 0, pensamento: 0, ferramenta: 0, buscas: 0, ...fields });
@@ -22,6 +22,13 @@ describe('dia do Pacífico', () => {
   test('nextReset é a próxima meia-noite do Pacífico', () => {
     assert.equal(nextReset(new Date('2026-12-15T15:00:00Z')).toISOString(), '2026-12-16T08:00:00.000Z');
     assert.equal(nextReset(new Date('2026-07-01T06:30:00Z')).toISOString(), '2026-07-01T07:00:00.000Z'); // horário de verão (UTC-7)
+  });
+});
+
+describe('dayRange', () => {
+  test('dias seguidos até o último, atravessando mês e ano', () => {
+    assert.deepEqual(dayRange('2027-01-02', 4), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+    assert.deepEqual(dayRange('2026-03-09', 2), ['2026-03-08', '2026-03-09']); // troca de horário nos EUA
   });
 });
 
